@@ -56,17 +56,105 @@ Dr. Thomas Lu). Full background: `docs/research/project-context.md` (read sectio
   - **Daniel's rule for unknown details (2026-10-24):** a labelled stand-in where the detail is
     visible or needed; left out where it is hidden and unused. So the T33901's belt positions,
     under its closed belt cover, are left out; its twelve speeds are cited.
-- **Now: Phase 4, a spike on cutting the T33901 mesh into parts** (branch
-  `feat/phase-4-part-cutting-spike`). Start from the hand-off in `docs/drill-press-plan.md`, Phase
-  4: the mesh `grizzly-t33901/runs/2026-10-24_run-001` (squared with `--yaw 49.1`; its back is
-  guessed), the manual's figures as evidence, and the synthetic drill press for scoring.
+- **Phase 4 is done** (PR #20, merged on 2026-10-26). Its spike compared four ways to cut the
+  T33901 mesh `grizzly-t33901/runs/2026-10-24_run-001` (squared with `--yaw 49.1`) into moving
+  parts: `docs/research/2026-10-24-part-cutting-spike.md`, re-run with
+  `uv run python -m moonwalkers.pipelines.b.part_spike <out> --t33901 <run>`.
+  - **Decision 0023 (accepted by Daniel, 2026-10-26):** an ordered cut list of cited shapes per
+    part (`part_cuts`), with each fed photo placed on the mesh by its silhouette
+    (`photo_marks.fit_camera`) so a reviewer sees the cuts drawn over it. Nothing was installed.
+    Daniel chose to research learned segmenters only (P3-SAM, PartField).
+  - **Daniel's answers (2026-10-26):**
+    - labelled stand-ins for the chuck (hidden in the guard the generator made solid), and for
+      the table and the crank, which the generator got wrong: "We should definitely match it to
+      the photos". The column rack too: his "Yes let's merge PR #20" is read as a yes to that
+      question as well, to be mentioned in Phase 5's first report;
+    - the depth stop's fused ring stays with the head "for now" (replaced by stand-ins in
+      Phase 5's v5, on his word);
+    - the back stays guessed: no photo of it exists, and there is no T33901 to photograph.
+- **Phase 5 is done** (PR #21, merged on 2026-10-28). Pipeline B builds the T33901 as several
+  parts on several joints, with labelled stand-ins where the mesh hides or gets wrong a part that
+  shows (decisions 0024, 0027 and 0028, accepted).
+  - **`grizzly/t33901@v6`** (run `2026-10-28_run-003`; spec
+    `part_cutting/2026-10-27_spec/geometry_spec_v5.json`, written by `compose_spec.py` there): 17
+    parts (11 stand-ins, among them the balanced downfeed hub and handles, the quill, the depth
+    stop's rod, nut and bracket, the table, the chuck), 16 joints (9 fixed), scaled by the cited
+    39 in height. Both validators clean. Daniel's Isaac Sim checks of v4 and v5 with recordings:
+    level 2. v2 rejected by Daniel; the others are not reviewed, so requests reuse v6.
+  - Cut parts' holes are closed by the spec's `patches`; parts fixed to the frame are grey. The
+    agent's MCP tools set a several-part spec piece by piece (decision 0028; procedure section
+    5b).
+  - **Build in a scratch copy of `data/` first** (`build --data`) and run both validators before
+    the real build: a real build stores a version for good (v2's lesson).
+  - Masses stay placeholders: the manual gives only the 108 lb total, and per-part masses need a
+    contract change discussed with the pipeline owners first (decision 0024, update). The table
+    is locked in every file but `checks/unlocked.usdc`, by design. Daniel's term: "downfeed
+    handles". Review PNGs went under `docs/images/` by his exception to rule 5 (2026-10-27,
+    review images only).
+- **Phase 6 is done** (PR #22, merged on 2026-11-03; decisions 0025 and 0026 accepted by Daniel
+  the same day): control logic, level 3, for the drill press and the HA5C.
+  - **Daniel's calls (2026-10-30):**
+    - work in the proposed order and stop for checks;
+    - time a stroke on any benchtop drill press, with stand-ins ready;
+    - set the depth stop and its nut where the photos show them (43 mm);
+    - live controls in the Property panel;
+    - only the drill press is checked in Isaac Sim for now.
+  - **Done (2026-10-30):**
+    - the research note `docs/research/2026-10-30-control-logic-research.md`;
+    - decision 0025: three control behaviours in the T33901's reference file, and one
+      controller (`control/isaac_controls.py`) that Isaac Sim runs and `control/manual.py` plans
+      with;
+    - `grizzly/t33901@v7` (run `2026-10-30_run-001`, spec `geometry_spec_v7.json`), with
+      `programs/operator-controls/`.
+  - **Daniel's check of v7 (2026-10-31):** the controls work, including the speed list. The quill
+    swung about the hand: the stand-in hub's placeholder inertia, reflected through the link, was
+    125 times the quill's. He chose option (a): the spring is simulated on the handles' pinion,
+    where the T33901 has it (decision 0025, update; `usd/exporter.py`, `springs_on_pinions`).
+  - **Level 3 met for the T33901 (Daniel's re-check of `grizzly/t33901@v8`, run
+    `2026-10-31_run-001`, 2026-11-02):**
+    - the stroke stays within 0.62 mm of the plan, and the quill returns in 0.28 s with no bounce;
+    - the return is overdamped, logged in decision 0025;
+    - his stroke timing, if he has it, replaces the stand-ins.
+  - **The HA5C (decision 0026, 2026-11-02):**
+    - the acceleration is a 540 deg/s^2 stand-in, from the manuals' "usually 2X";
+    - the CNC relay follows Parameter 1 and the codes;
+    - the controller waits for cycle start (a simulated mill, or a tick in the Property panel),
+      with a step mode;
+    - new v3 program folders under `data/machines/haas-ha5c/programs/2026-11-02_*`. Its Isaac Sim
+      check waits until Daniel deems it necessary.
+  - **For the stakeholders (2026-11-03, reviewed by Daniel):**
+    - `docs/how-a-twin-is-built.md`: eight Mermaid diagrams;
+    - `docs/tool-guide.md`: every tool by name, with its purpose, inputs and outputs;
+    - both linked from the README.
+- **Phase 7 is done** (PR #23, approved by Daniel on 2026-11-04): the plan is complete.
+  - **The agent's build:** a fresh Claude Code session built `grizzly/t33901@v9` with its
+    controls from a five-photo dashboard job through the MCP tools. 140 of 141 quotes are on their
+    pages, and Daniel's Isaac Sim check reached level 3 on 2026-11-04.
+  - **v10 and v11:** they fix his three findings in v9's stand-ins (a straight crank, a missing
+    table height lock handle, a broken sheet under the table). They were built by the Phase 7
+    chat from scripts in `part_cutting/2026-11-04_spec/`, not by the agent, each dry-run first.
+    Daniel approved v11 on 2026-11-04, so requests reuse it.
+  - **The record:** the plan's report is `docs/drill-press-report.md`: results per level, every
+    run, the decisions, the table of inaccuracies and stand-ins, the open questions and the tool
+    gaps the agent found. The advisors' page is https://claude.ai/artifact/RttTc4nE7DUYJ6NP2uEziK,
+    which Daniel shares for the weekly meeting.
+  - **Next machines:** a Haas CNC machine and a type of robotic arm, Dr. Li's candidates for
+    real-world comparison. Daniel is to meet someone for their photos and videos after the
+    week's meeting (none in hand yet), and will give the models after talking with Dr. Li and
+    his assistant. What comes before that is the advisors' and Daniel's choice (report, section
+    7.1).
+    Logged, not built: the crank passes into the base at the table's lowest setting (an issue for
+    the next version), and v10 and v11 carry a stale issue from the agent's notes.
 - **Direction from the advisors** (`docs/poc-report.md`, section 7):
   - build a more complete product before the lab's photos and real-world checks come;
   - get as close to the real machine as the sources allow, and log every inaccuracy;
   - use Claude Code and Anthropic's tools first; compatibility with other agents (Codex) comes
     later;
   - model the HA5C controller's acceleration and mill signals if possible. If not possible,
-    record why and bring it back to the stakeholders.
+    record why and bring it back to the stakeholders;
+  - **from the meeting of 2026-10-29** (report, section 7.1): an option to carry mass if a client
+    requests it; the T33901 was a test machine, so its handle ratio stays a stand-in and its
+    guessed back is acceptable for this stage, with that depth kept for a machine we own.
 - **Who owns what.**
   - Pipelines A, C and D belong to their owners (Ava, Kiran, Sarkis). They replace their stubs
     in `pipelines/<a|c|d>/` (`create_pipeline()`) on their own branches. Do not build them, and
@@ -183,6 +271,14 @@ Backend (run from `backend/`):
   which writes `data/machines/<machine>/programs/<date>_<program>_v<N>/` (open its `PROGRAM.md`).
   A build writes `programs/<behaviour>/` into the run when a control behaviour carries `spec["program"]`.
   Check in Isaac Sim: `docs/setup/isaac-sim-check.md`, section 7.
+- A manual machine's controls (level 3, decision 0025): a switch, a speed table and the operator's
+  commands with scenarios, as three control behaviours (the T33901's are in its reference file).
+  A build writes `programs/<command set>/` (`controls.usdc` with live controls in the Property
+  panel, `run_controls.py`, a plan per scenario). For a stored twin:
+  `uv run python -m moonwalkers.control controls --twin grizzly/t33901[@vN] [--file controls.json]`.
+  Measure a joint recording against a plan:
+  `uv run python -m moonwalkers.control compare <recording.csv> <folder>/trajectory_<scenario>.json`.
+  Check in Isaac Sim: `docs/setup/isaac-sim-check.md`, section 9.
 - Validate an exported twin (`.usda` or `.usdc`): `uv run python -m moonwalkers.usd.validate <file>`, then NVIDIA's `uv run omni_asset_validate <file>`
 - Check a twin by eye in Isaac Sim: `docs/setup/isaac-sim-check.md`
 - MCP server for the agent: Claude Code starts it from `.mcp.json` (approve it once per project). To
