@@ -1,16 +1,12 @@
 """Pipeline C: layout drawings + schematics (owner: Shankar Kiran Ragavender).
 
-PoC stub (decision 0002): returns the fixture in ``haas_ha5c.stub.json``. To build the real
-pipeline, make ``create_pipeline`` return it; nothing else in the platform has to change.
+Version 0.1.0 reads a machine's parts lists from its manual (``pipeline.py``). The PoC's fixture,
+``haas_ha5c.stub.json``, stays here for the tests (``stub_pipelines()``, decision 0021).
 """
 
-from pathlib import Path
-
-from moonwalkers.contracts.pipeline_result import PipelineId
-
 from ..base import Pipeline
-from ..fixture_stub import FixturePipeline
+from .pipeline import PartsListPipeline
 
 
 def create_pipeline() -> Pipeline:
-    return FixturePipeline(PipelineId.C, Path(__file__).with_name("haas_ha5c.stub.json"))
+    return PartsListPipeline()
