@@ -331,7 +331,7 @@ The faculty advisor suggested a small, standardized test set: his own lab as a c
 
 ## Roadmap
 
-Planned order of work. Green is done, yellow is current. No dates are committed yet. Functional fidelity was reached on the HA5C and the T33901 while the shared platform was built; Pipelines A, C and D are still with their owners, so integration stays open beside the lab's machines. Video starts once the photo results are acceptable (Nov 5, 2026).
+Planned order of work. Green is done, yellow is current. No dates are committed yet. Functional fidelity was reached on the HA5C and the T33901 while the shared platform was built; Pipeline C's first version (0.1.0, a manual's parts lists) is in and Pipelines A and D are still with their owners, so integration stays open beside the lab's machines. Video starts once the photo results are acceptable (Nov 5, 2026).
 
 ```mermaid
 flowchart LR
