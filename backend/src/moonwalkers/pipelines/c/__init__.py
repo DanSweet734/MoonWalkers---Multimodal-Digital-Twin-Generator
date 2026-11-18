@@ -1,8 +1,10 @@
 """Pipeline C: layout drawings + schematics (owner: Shankar Kiran Ragavender).
 
-Version 0.2.0 reads a machine's parts lists from its manual (``pipeline.py``), from the PDF's
+Version 0.4.0 reads a machine's parts lists from its manual (``pipeline.py``), from the PDF's
 text layer, and by OCR (EasyOCR, ``ocr.py``) for pages with almost no text once EasyOCR is
-installed. The PoC's fixture, ``haas_ha5c.stub.json``, stays here for the tests
+installed; each part also cites its callout on the exploded view, and where the callout's line
+touches the part (``drawings.py``). The PoC's
+fixture, ``haas_ha5c.stub.json``, stays here for the tests
 (``stub_pipelines()``, decision 0021).
 """
 

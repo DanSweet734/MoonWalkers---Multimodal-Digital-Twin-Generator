@@ -1,4 +1,4 @@
-"""Pipeline C 0.2.0: a machine's parts list, read from its manual (owner: Shankar Kiran Ragavender).
+"""Pipeline C 0.4.0: a machine's parts list, read from its manual (owner: Shankar Kiran Ragavender).
 
 It reads PDF documents given as layout drawings or schematics, finds the titled parts lists
 (``parts_list.py``), and returns the machine's identity and one cited fact per part. It carries no
@@ -7,8 +7,11 @@ cannot read becomes an issue for the reviewer, never a guess.
 
 Pages are read from the PDF's text layer, or by OCR (``mode``): ``auto`` uses OCR only for pages
 with almost no text (scans, pictures), ``text`` never does, and ``ocr`` reads every page by OCR.
-The OCR engine is a function passed in (``ocr``), like ``read_pages``; none comes with the
-pipeline yet. Facts read by OCR say so in their citation and carry a lower confidence.
+The OCR engine is a function passed in (``ocr``), like ``read_pages``; ``create_pipeline()``
+passes EasyOCR's. Facts read by OCR say so in their citation and carry a lower confidence.
+
+Each part also cites its callout on the model's exploded view (``drawings.py``, 0.3.0), and the
+point where the callout's line touches the part (0.4.0).
 """
 
 from __future__ import annotations
@@ -30,6 +33,15 @@ from moonwalkers.contracts.pipeline_result import (
 )
 
 from ..base import Pipeline, result_id_for
+from .drawings import (
+    Drawing,
+    LineReader,
+    WordReader,
+    find_drawing,
+    find_leaders,
+    read_pdf_lines,
+    read_pdf_words,
+)
 from .parts_list import (
     MIN_TEXT_CHARS,
     PartsListPage,
@@ -42,7 +54,7 @@ from .parts_list import (
     read_parts_list_page,
 )
 
-VERSION = "0.2.0"
+VERSION = "0.4.0"
 PageReader = Callable[[Path], list[str]]
 # One page's text by OCR: the PDF and the page number, from 1. An engine that is not installed
 # raises ImportError; a page it cannot read raises OSError, RuntimeError or ValueError.
@@ -87,8 +99,12 @@ class PartsListPipeline(Pipeline):
         mode: Mode = "auto",
         ocr: OcrReader | None = None,
         model: str | None = None,
+        read_words: WordReader = read_pdf_words,
+        read_lines: LineReader = read_pdf_lines,
     ):
-        """``model``: the machine requested, for a manual with several models (T33901/T33902)."""
+        """``model``: the machine requested, for a manual with several models (T33901/T33902).
+        ``read_words``: each page's text boxes with positions, to find the exploded view;
+        ``read_lines``: one page's straight lines, to follow each callout's leader to its part."""
         if mode not in MODES:
             raise ValueError(f"mode must be one of {', '.join(MODES)}, not {mode!r}")
         self._read_pages = read_pages
@@ -96,18 +112,22 @@ class PartsListPipeline(Pipeline):
         self._mode = mode
         self._ocr = ocr
         self._model = model.strip() if model and model.strip() else None
+        self._read_words = read_words
+        self._read_lines = read_lines
 
     def run(self, job_id: str, sources: list[Source]) -> PipelineResult:
         data_dir = self._data_dir or _default_data_dir()
         issues: list[Issue] = [
             Issue(
                 severity="info",
-                message=f"Pipeline C {VERSION} reads a manual's parts lists only: the exploded "
-                "view's drawing, facility layouts and schematics are not read yet, and a parts "
-                "list gives no sizes or positions.",
+                message=f"Pipeline C {VERSION} reads a manual's parts lists, finds each part's "
+                "callout on its exploded view, and follows the callout's line to the part. It "
+                "does not read the drawing's shapes, facility layouts or schematics yet, so it "
+                "gives no sizes, positions on the real machine or joints.",
             )
         ]
         found: list[_Found] = []
+        readable: list[tuple[Source, Path]] = []  # PDFs whose pages were read
         manufacturer: list[tuple[str, Citation]] = []  # the first one found
 
         for source in sources:
@@ -122,6 +142,7 @@ class PartsListPipeline(Pipeline):
             except (OSError, RuntimeError, ImportError) as exc:
                 issues.append(_not_read(source, f"{type(exc).__name__}: {exc}"))
                 continue
+            readable.append((source, path))
             self._read_source(source, path, texts, found, manufacturer, issues)
 
         models = list(dict.fromkeys(f.parts.model for f in found))
@@ -137,7 +158,9 @@ class PartsListPipeline(Pipeline):
         identity = self._identity(
             model, pages[0], manufacturer[0] if manufacturer else None, unsure=unsure, issues=issues
         )
-        return self._result(job_id, sources, identity, self._facts(pages, issues), issues)
+        facts = self._facts(pages, issues)
+        self._cite_drawing(model, pages, found, facts, readable, issues)
+        return self._result(job_id, sources, identity, facts, issues)
 
     def _read_source(
         self,
@@ -279,6 +302,134 @@ class PartsListPipeline(Pipeline):
         if not manufacturer and (named := find_manufacturer(text)):
             holder, line = named
             manufacturer.append((holder, _cite(source, page, line, ocr=ocr)))
+
+    def _cite_drawing(
+        self,
+        model: str,
+        pages: list[_Found],
+        found: list[_Found],
+        facts: list[Fact],
+        readable: list[tuple[Source, Path]],
+        issues: list[Issue],
+    ) -> None:
+        """Add to each part fact a second citation: its callout on the model's exploded view."""
+        refs = {fact_key(row.ref): row.ref for f in pages for row in f.parts.rows}
+        drawing: Drawing | None = None
+        for source, path in readable:
+            try:
+                words = self._read_words(path)
+            except (OSError, RuntimeError, ImportError) as exc:
+                issues.append(
+                    Issue(
+                        severity="info",  # its parts list was read; only the drawing is lost
+                        message=f"{source.title or source.uri}: its drawings were not read "
+                        f"({type(exc).__name__}: {exc}).",
+                        ref=source.source_id,
+                    )
+                )
+                continue
+            skip = [f.page for f in found if f.source.source_id == source.source_id]
+            drawing = find_drawing(words, model, refs.values(), skip)
+            if drawing is not None:
+                break
+        if drawing is None:
+            issues.append(
+                Issue(
+                    severity="info",
+                    message=f"No exploded view calling out {model}'s parts was found (from the "
+                    "text layer); each part is cited from its parts list only.",
+                )
+            )
+            return
+        where = f"PDF p. {drawing.page}" + (f" ({drawing.title})" if drawing.title else "")
+        tips = self._leaders(drawing, source, path, where, issues)
+        for fact in facts:
+            ref = refs.get(fact.key, "")
+            callout = drawing.callouts.get(ref)
+            if callout is not None:
+                locator = (
+                    f"PDF p. {drawing.page}, exploded view, callout {callout.text} "
+                    f"at ({callout.x:.0f}, {callout.y:.0f}) pt, {callout.width:.0f} pt wide"
+                )
+                if ref in tips:
+                    locator += f", pointing to ({tips[ref][0]:.0f}, {tips[ref][1]:.0f}) pt"
+                fact.citations.append(
+                    Citation(source_id=source.source_id, locator=locator, quote=callout.text)
+                )
+        missing = [r for r in refs.values() if r not in drawing.callouts]
+        issues.append(
+            Issue(
+                severity="info",
+                message=f"{where}: the exploded view calls out "
+                f"{len(refs) - len(missing)} of {model}'s {len(refs)} parts; each found part "
+                "cites its callout too.",
+                ref=source.source_id,
+            )
+        )
+        if missing:
+            issues.append(
+                Issue(
+                    severity="warning",
+                    message=f"{where}: no callout for refs {', '.join(missing)} on the exploded "
+                    "view. Check the drawing for them.",
+                    ref=source.source_id,
+                )
+            )
+        if drawing.unknown:
+            issues.append(
+                Issue(
+                    severity="info",
+                    message=f"{where}: callouts {', '.join(drawing.unknown)} are not in "
+                    f"{model}'s parts list.",
+                    ref=source.source_id,
+                )
+            )
+        if drawing.twice:
+            issues.append(
+                Issue(
+                    severity="info",
+                    message=f"{where}: refs {', '.join(drawing.twice)} are called out more than "
+                    "once; the first callout is cited.",
+                    ref=source.source_id,
+                )
+            )
+
+    def _leaders(
+        self, drawing: Drawing, source: Source, path: Path, where: str, issues: list[Issue]
+    ) -> dict[str, tuple[float, float]]:
+        """Where each callout's leader touches its part, with an issue saying how many were
+        followed. A drawing whose lines cannot be read keeps its callouts."""
+        try:
+            tips = find_leaders(drawing, self._read_lines(path, drawing.page))
+        except (OSError, RuntimeError, ImportError, IndexError) as exc:
+            issues.append(
+                Issue(
+                    severity="info",
+                    message=f"{where}: the drawing's lines were not read "
+                    f"({type(exc).__name__}: {exc}); each part cites its callout only.",
+                    ref=source.source_id,
+                )
+            )
+            return {}
+        issues.append(
+            Issue(
+                severity="info",
+                message=f"{where}: {len(tips)} of {len(drawing.callouts)} callouts have a line "
+                "to their part; its end is cited as the part's place on the drawing.",
+                ref=source.source_id,
+            )
+        )
+        lost = [ref for ref in drawing.callouts if ref not in tips]
+        if lost:
+            issues.append(
+                Issue(
+                    severity="info",
+                    message=f"{where}: no line was found from callouts {', '.join(lost)}; "
+                    "those parts cite their callout only.",
+                    ref=source.source_id,
+                )
+            )
+        return tips
 
     def _choose_model(
         self, models: list[str], found: list[_Found], issues: list[Issue]

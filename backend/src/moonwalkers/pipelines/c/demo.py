@@ -34,9 +34,10 @@ from fastapi.responses import HTMLResponse, Response
 
 from moonwalkers.contracts.pipeline_result import Fact, InputType, PipelineResult, Source
 
+from .drawings import LineReader, WordReader, read_pdf_lines, read_pdf_words
 from .ocr import easyocr_reader
 from .pipeline import MODES, OcrReader, PageReader, PartsListPipeline, read_pdf_pages
-from .render import render_page_png
+from .render import callout_png, render_page_png
 
 INPUT_TYPES = {
     "schematic": InputType.SCHEMATIC,
@@ -51,7 +52,22 @@ MODE_LABELS = {
 # uploads are copies, safe to delete).
 DEMO_FOLDER = Path(tempfile.gettempdir()) / "moonwalkers-pipeline-c-demo"
 OCR_BADGE = ' <span class="badge">OCR</span>'
-CSV_COLUMNS = ("ref", "part_number", "description", "confidence", "read_by", "page", "locator")
+CSV_COLUMNS = (
+    "ref",
+    "part_number",
+    "description",
+    "confidence",
+    "read_by",
+    "page",
+    "locator",
+    "drawing",
+)
+# The citation Pipeline C adds for a part's callout on the exploded view (pipeline.py).
+DRAWING_CITATION = re.compile(
+    r"PDF p\. (?P<page>\d+), exploded view, callout (?P<ref>\S+) "
+    r"at \((?P<x>\d+), (?P<y>\d+)\) pt, (?P<width>\d+) pt wide"
+    r"(?:, pointing to \((?P<tx>\d+), (?P<ty>\d+)\) pt)?"
+)
 
 
 @dataclass
@@ -80,6 +96,8 @@ def create_app(
     read_pages: PageReader = read_pdf_pages,
     ocr: OcrReader | None = None,
     workdir: Path | None = None,
+    read_words: WordReader = read_pdf_words,
+    read_lines: LineReader = read_pdf_lines,
 ) -> FastAPI:
     """The demo app. ``read_pages`` and ``ocr`` are swappable so the tests need no real PDF and
     no OCR engine. With ``ocr`` None, the modes that use OCR report that no engine is installed;
@@ -162,6 +180,8 @@ def create_app(
             mode=mode,  # type: ignore[arg-type]  # checked against MODES above
             ocr=counted_ocr if ocr is not None else None,
             model=stats.model,
+            read_words=read_words,
+            read_lines=read_lines,
         )
         started = time.perf_counter()
         result = pipeline.run(f"demo-{run_id}", sources)
@@ -201,6 +221,30 @@ def create_app(
             media_type="application/pdf",
             headers={"Content-Disposition": f'inline; filename="{source.uri}"'},
         )
+
+    @app.get("/callout/{run_id}/{source_id}/{page}.png")
+    def callout(
+        run_id: str,
+        source_id: str,
+        page: int,
+        x: float,
+        y: float,
+        w: float = 0.0,
+        tx: float | None = None,
+        ty: float | None = None,
+    ) -> Response:
+        """The drawing around a part's callout: the callout ringed in red, and where its line
+        touches the part in green."""
+        found = _get(runs, workdir, run_id)
+        source = next((s for s in found.result.sources if s.source_id == source_id), None)
+        if source is None:
+            raise HTTPException(404, "No such source")
+        try:
+            tip = (tx, ty) if tx is not None and ty is not None else None
+            png = callout_png(found.folder / source.uri, page, x, y, text_width=w, tip=tip)
+        except (OSError, RuntimeError, ImportError, IndexError) as exc:
+            raise HTTPException(404, f"No drawing: {type(exc).__name__}") from exc
+        return Response(png, media_type="image/png")
 
     @app.get("/preview/{run_id}/{source_id}/{page}.png")
     def preview(run_id: str, source_id: str, page: int) -> Response:
@@ -245,6 +289,18 @@ def _get(runs: dict[str, _Run], workdir: Path, run_id: str) -> _Run:
 
 # --- the parts, as rows -----------------------------------------------------------------------
 @dataclass(frozen=True)
+class _Callout:
+    """Where a part is called out on the exploded view, read back from its citation."""
+
+    page: int
+    x: int
+    y: int
+    width: int
+    locator: str
+    tip: tuple[int, int] | None = None  # where the callout's line touches the part
+
+
+@dataclass(frozen=True)
 class _PartRow:
     ref: str
     part_number: str
@@ -254,6 +310,7 @@ class _PartRow:
     source_id: str
     page: int | None
     locator: str
+    drawing: _Callout | None = None
 
 
 def _part_rows(result: PipelineResult) -> list[_PartRow]:
@@ -272,9 +329,19 @@ def _part_rows(result: PipelineResult) -> list[_PartRow]:
                 source_id=cite.source_id,
                 page=_page_number(cite.locator),
                 locator=cite.locator or "",
+                drawing=_drawing_callout(fact),
             )
         )
     return rows
+
+
+def _drawing_callout(fact: Fact) -> _Callout | None:
+    for cite in fact.citations[1:]:
+        if cite.locator and (m := DRAWING_CITATION.fullmatch(cite.locator)):
+            tip = (int(m["tx"]), int(m["ty"])) if m["tx"] else None
+            page, x, y, width = int(m["page"]), int(m["x"]), int(m["y"]), int(m["width"])
+            return _Callout(page, x, y, width, cite.locator, tip)
+    return None
 
 
 def parts_csv(result: PipelineResult) -> str:
@@ -292,6 +359,7 @@ def parts_csv(result: PipelineResult) -> str:
                 "OCR" if r.ocr else "text layer",
                 r.page or "",
                 r.locator,
+                r.drawing.locator if r.drawing else "",
             ]
         )
     return out.getvalue()
@@ -322,6 +390,20 @@ class _Links:
         return (
             f'<a href="/file/{self.run_id}/{_esc(source_id)}.pdf#page={page}" target="_blank" '
             f'rel="noopener" title="Open the PDF at this page">{_esc(label)}</a>'
+        )
+
+    def callout(self, source_id: str, callout: _Callout | None, ref: str) -> str:
+        if callout is None:
+            return '<span class="none">not found</span>'
+        tip, title = "", "Show this part on the drawing, its callout ringed"
+        if callout.tip:
+            tip = f"&amp;tx={callout.tip[0]}&amp;ty={callout.tip[1]}"
+            title += " in red and the part, where the callout's line touches it, in green"
+        return (
+            f'<a href="/callout/{self.run_id}/{_esc(source_id)}/{callout.page}.png'
+            f'?x={callout.x}&amp;y={callout.y}&amp;w={callout.width}{tip}" target="_blank" '
+            f'rel="noopener" title="{title}">'
+            f"p. {callout.page}, callout {_esc(ref)}{' → part' if callout.tip else ''}</a>"
         )
 
 
@@ -357,6 +439,7 @@ def _summary_html(result: PipelineResult, rows: list[_PartRow], stats: _Stats) -
         ("Total pages", sum(stats.pages.values()) if stats.pages else "–"),
         ("Parts-list pages", _pages_label(list_pages, names) or "none"),
         ("Parts", len(rows)),
+        ("On the drawing", _drawing_tile(rows)),
         ("Read by OCR", f"{_count(by_ocr, 'part')} · {_count(len(stats.ocr_pages), 'page')} sent"),
         (
             "Issues",
@@ -393,6 +476,15 @@ def _summary_html(result: PipelineResult, rows: list[_PartRow], stats: _Stats) -
     )
 
 
+def _drawing_tile(rows: list[_PartRow]) -> str:
+    """``p. 48 · 151 of 151 parts``, or ``none found``."""
+    drawn = [r for r in rows if r.drawing is not None]
+    if not drawn:
+        return "none found"
+    pages = ", ".join(str(p) for p in sorted({r.drawing.page for r in drawn if r.drawing}))
+    return f"p. {pages} · {len(drawn)} of {_count(len(rows), 'part')}"
+
+
 def _count(n: int, word: str) -> str:
     """``1 page``, ``2 pages``, ``0 pages``."""
     return f"{n} {word}" if n == 1 else f"{n} {word}s"
@@ -426,7 +518,8 @@ def _parts_html(rows: list[_PartRow], names: dict[str, str], links: _Links) -> s
         f'data-search="{_esc(f"{r.ref} {r.part_number} {r.description}".lower())}">'
         f"<td>{_esc(r.ref)}</td><td>{_esc(r.part_number)}</td><td>{_esc(r.description)}</td>"
         f'<td class="num">{r.confidence:.1f}</td>'
-        f"<td>{links.cite(r.source_id, r.page, r.locator)}{OCR_BADGE if r.ocr else ''}</td></tr>"
+        f"<td>{links.cite(r.source_id, r.page, r.locator)}{OCR_BADGE if r.ocr else ''}</td>"
+        f"<td>{links.callout(r.source_id, r.drawing, r.ref)}</td></tr>"
         for r in rows
     )
     return f"""
@@ -437,7 +530,8 @@ def _parts_html(rows: list[_PartRow], names: dict[str, str], links: _Links) -> s
   <span id="shown" class="none"></span>
 </div>
 <table id="parts"><thead><tr><th>Ref</th><th>Part #</th><th>Description</th>
-<th>Confidence</th><th>Cited from</th></tr></thead><tbody>{body}</tbody></table>"""
+<th>Confidence</th><th>Cited from</th><th>On the drawing</th></tr></thead>
+<tbody>{body}</tbody></table>"""
 
 
 def _issues_html(result: PipelineResult) -> str:
@@ -476,7 +570,10 @@ def _result_html(run_id: str, result: PipelineResult, stats: _Stats | None = Non
             )
         }</dd>
 </dl>"""
-    cited = sorted({(r.source_id, r.page) for r in rows if r.page is not None})
+    cited = sorted(
+        {(r.source_id, r.page) for r in rows if r.page is not None}
+        | {(r.source_id, r.drawing.page) for r in rows if r.drawing is not None}
+    )
     previews = "".join(
         f'<figure><img src="/preview/{run_id}/{_esc(sid)}/{page}.png" alt="PDF page {page}" '
         f'loading="lazy"><figcaption>{links.cite(sid, page, caption)}</figcaption></figure>'

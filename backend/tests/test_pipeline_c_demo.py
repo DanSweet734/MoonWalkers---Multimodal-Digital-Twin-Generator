@@ -178,9 +178,10 @@ def test_the_parts_download_as_csv() -> None:
     download = c.get(f"/result/{run_id}.csv")
     assert download.status_code == 200 and download.headers["content-type"].startswith("text/csv")
     lines = download.content.decode("utf-8-sig").splitlines()
-    assert lines[0] == "ref,part_number,description,confidence,read_by,page,locator"
+    assert lines[0] == "ref,part_number,description,confidence,read_by,page,locator,drawing"
     assert (
-        lines[1] == '55,PT33901055,DEPTH COLLAR,0.9,text layer,2,"PDF p. 2, T33901 Main Parts List"'
+        lines[1]
+        == '55,PT33901055,DEPTH COLLAR,0.9,text layer,2,"PDF p. 2, T33901 Main Parts List",'
     )
     assert len(lines) == 3
 
@@ -252,3 +253,53 @@ def test_a_missing_result_gets_a_page_not_an_error_message(tmp_path: Path) -> No
         assert "This result is no longer here" in page.text and 'href="/"' in page.text
     # a run id that is a path never reaches another folder
     assert c.get("/file/..%2F..%2Fx/src-1.pdf").status_code == 404
+
+
+def test_each_part_links_to_its_callout_on_the_drawing() -> None:
+    from moonwalkers.pipelines.c.drawings import PageWords, Word
+
+    view = PageWords(3, 612, 792, (Word("T33901 Main", 60, 40, 60), Word("63", 257, 505, 12)))
+    c = TestClient(
+        create_app(read_pages=lambda _path: [COVER, PARTS, ""], read_words=lambda _path: [view])
+    )
+    page = run_page(c)
+    run_id = page.split("/result/")[1].split(".json")[0]
+    assert f'href="/callout/{run_id}/src-1/3.png?x=257&amp;y=505&amp;w=12"' in page
+    assert ">p. 3, callout 63</a>" in page
+    assert "<span>On the drawing</span><b>p. 3 · 1 of 2 parts</b>" in page
+    assert '<span class="none">not found</span>' in page  # 55 is not on this drawing
+    assert "/preview/" in page and "/3.png" in page  # the drawing's page is previewed too
+
+
+def test_the_part_link_rings_the_part_where_the_callout_line_touches_it() -> None:
+    from moonwalkers.pipelines.c.drawings import PageWords, Word
+
+    view = PageWords(3, 612, 792, (Word("T33901 Main", 60, 40, 60), Word("63", 257, 505, 12)))
+    c = TestClient(
+        create_app(
+            read_pages=lambda _path: [COVER, PARTS, ""],
+            read_words=lambda _path: [view],
+            read_lines=lambda _path, _page: [((250.0, 505.0), (237.8, 507.1))],
+        )
+    )
+    page = run_page(c)
+    run_id = page.split("/result/")[1].split(".json")[0]
+    assert f"/callout/{run_id}/src-1/3.png?x=257&amp;y=505&amp;w=12&amp;tx=238&amp;ty=507" in page
+    assert ">p. 3, callout 63 → part</a>" in page
+
+
+def test_the_callout_picture_route(tmp_path: Path) -> None:
+    pdfium = pytest.importorskip("pypdfium2")
+    pdf = pdfium.PdfDocument.new()
+    pdf.new_page(612, 792)
+    path = tmp_path / "manual.pdf"
+    pdf.save(path)
+    pdf.close()
+    c = TestClient(create_app(read_pages=lambda _path: [COVER + PARTS], workdir=tmp_path / "runs"))
+    page = c.post("/run", files=[("files", ("manual.pdf", path.read_bytes(), "application/pdf"))])
+    run_id = page.text.split("/result/")[1].split(".json")[0]
+    picture = c.get(f"/callout/{run_id}/src-1/1.png?x=257&y=505&w=12")
+    assert picture.status_code == 200 and picture.content.startswith(b"\x89PNG")
+    with_tip = c.get(f"/callout/{run_id}/src-1/1.png?x=257&y=505&w=12&tx=238&ty=507")
+    assert with_tip.status_code == 200 and with_tip.content != picture.content
+    assert c.get(f"/callout/{run_id}/src-1/9.png?x=1&y=1").status_code == 404  # no page 9
