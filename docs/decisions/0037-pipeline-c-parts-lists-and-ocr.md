@@ -58,6 +58,17 @@ T33901/T33902 manual (`data/machines/grizzly-t33901/inputs/documents/`, 56 PDF p
 - 3(c), with EasyOCR (4) behind a pluggable `OcrReader`, installed as the optional extra `ocr`
   (5b). Facts read by OCR have confidence 0.6 (0.9 from the text layer) and "PDF p. N (OCR)" in
   their locator.
+- **The exploded view (0.3.0, 2026-11-17):** each part also cites its callout on the model's
+  exploded view, read from the drawing's text boxes (no OCR, no image model): "PDF p. 48,
+  exploded view, callout 63 at (257, 505) pt, 10 pt wide". A second citation on the same fact, so
+  the contract does not change. On the T33901 manual, all 151 parts are found on p. 48, and the
+  T33902's 152 on p. 51.
+- **The callout's line (0.4.0, 2026-11-17):** the same citation ends with where the callout's
+  leader touches the part, ", pointing to (238, 507) pt", read from the page's vector lines (the
+  open line starting within 6 pt of the callout). Chosen over a vision model and a segmentation
+  model because it is local, installs nothing, and each point can be checked on the page. On
+  the T33901 manual: 151 of 151 on p. 48, 152 of 152 on p. 51, checked by eye on p. 48 (worklog
+  2026-11-17). It is a point on the drawing, not a size or a place on the real machine.
 - Self-checks, each an issue for the reviewer:
   - pages with almost no text (one warning per file, listing them);
   - printed part numbers against rows read, per parts-list page (a warning if they differ);
@@ -103,4 +114,4 @@ T33901/T33902 manual (`data/machines/grizzly-t33901/inputs/documents/`, 56 PDF p
   yet.
 - **Is a command line enough?** Yes, with Pipeline C's demo page
   (`uv run python -m moonwalkers.pipelines.c.demo`, http://127.0.0.1:8001/), which shows each
-  part with a preview of its page.
+  part with a preview of its page, and its callout and point on the exploded view.
