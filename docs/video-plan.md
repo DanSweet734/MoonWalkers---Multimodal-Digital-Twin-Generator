@@ -626,20 +626,34 @@ path that exists. **Proposed shape** (a decision record, 0042):
     and O40001's `program.nc` and `program.json`. `trajectory.json` differs only in the hold.
   - **At rest, headless** (Isaac Sim 6.2.0): the head holds at -0.0135 mm, where v5 sags
     -0.6445 mm in the same trial.
-  - **Daniel's Isaac Sim check:** the steps are in the run's `RUN.md` ("For Daniel's check"):
-    `twin.usdc` at rest, then O40001 with `control compare`. Where his check is recorded,
-    `RUN.md` has it; if not, it is still to do.
+  - **Daniel's Isaac Sim check (2026-11-30, recorded in its `RUN.md`):** "all stayed still and
+    the z_axis move looked smooth"; O40001 "All looked normal and good."
+    - At rest the head holds at -0.0135 mm, and at Z's top it sits 0.0137 mm low.
+    - `control compare` on `program_2026-11-30_143542.csv`: the tip within **0.014 mm** of the
+      path while cutting (v5 0.645, v3 0.017), every block on time within 0.01 s.
+    - It trails the plan by up to 1.842 mm as Z rises at the rapid (v3 1.84).
   - **Reuse:** a request reuses the newest approved version, so v5 until Daniel approves v6.
-  - Its expected result is the tip within about 0.02 mm of the path [INFERENCE: v3's 0.017 mm
-    with the same hold; v5's 0.645 mm was its sag].
 - **The hold check** (Phase 2's tool gap 1: nothing estimates a `hold_drive`'s sag in
   `preview_twin` or `dry_run_twin`): Daniel, 2026-11-26: "Let's do you recommendation on the hold
   check once we come across it in the road map." Not this phase's job unless a build here needs
   it; the plan's tool-gap work is where it goes. **Every build in this phase sets decision 0034's
   hold** in its spec.
-- **The runner once did not start** (Phase 2, tool gap 10): Play gave the recorder its steps but
-  the runner printed no "first physics step". If Daniel meets it again, the runner's header says
-  to set `API = "omni.physx"` and run it again.
+- **Why the runner sometimes does not start** (Phase 2, tool gap 10). It failed on the first try
+  at v5's program (2026-11-26) and again at v6's (2026-11-30). The cause is confirmed in Isaac
+  Sim's source:
+  - Opening a file resets SimulationManager (`_on_stage_opened` calls
+    `_reset(reset_callbacks=True)`). That clears every callback and starts the callback ids again.
+  - `isaac_runner.py`, `usd/isaac_recorder.py` and `isaac_controls.py` keep their old id in
+    `builtins`. When re-run, each "stops the earlier" one by deregistering that id. After a new
+    file is opened, the id can belong to the other script.
+  - On 2026-11-30 the recorder, re-run after `twin.usdc`, deregistered id 2, which was the
+    runner's. The runner's own re-run then logged "Unable to deregister callback with uid '2'".
+  - A fresh session (v5's repeat) or running both scripts again (v6's) worked.
+  - `API = "omni.physx"` is not the fix: it starts the runner's clock one step from the
+    recorder's (0.142 mm against the plan at the feed).
+  - **The fix** is to keep the stage's id with the handle and skip deregistering when the stage
+    has changed. It is small, and not yet built: Daniel decides where it goes. Until then,
+    after opening another file, run the runner and the recorder twice before Play.
 
 #### What Phase 3 should know before designing
 - **The photo match needs one key** (Phase 2's tool gap 8). `score.photo_scores` fits a twin to

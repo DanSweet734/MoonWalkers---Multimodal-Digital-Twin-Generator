@@ -22,8 +22,11 @@ the path (v3 0.017 mm). On v3's cut-outs its mesh matches the photos about as v3
 **Daniel approved v5 in the dashboard** (2026-11-26), so requests reuse it. **`haas/tm1@v6`**
 (run `2026-11-26_run-001`, `part_cutting/2026-11-26_spec/compose_v6.py`): v5 with decision
 0034's hold and nothing else, built by the Phase 2 chat on Daniel's word; validators clean, at
-rest headless -0.0135 mm (v5 -0.6445); needs review; Daniel's Isaac Sim check is in its `RUN.md`
-("For Daniel's check"). The hold check (a spec warning for a soft hold) waits until the roadmap
+rest headless -0.0135 mm (v5 -0.6445); needs review. **Daniel's Isaac Sim check (2026-11-30):**
+the head holds within 0.014 mm; O40001's tip within 0.014 mm of the path while cutting (v3
+0.017). The runner's failed first tries (v5's and v6's) are explained: opening a file resets
+SimulationManager's callback ids, and a re-run script deregisters a stale id that is now the
+other's (hand-off; the fix not built yet). The hold check (a spec warning for a soft hold) waits until the roadmap
 reaches it (Daniel); every build sets decision 0034's hold until then.
 **Phase 1 is done** (PR #40 merged): decision 0041 accepted by Daniel (2026-11-25): ordered edits
 (polygons and lines to add or remove) on any cut-out and an `auto` method, drawn in a job's page
