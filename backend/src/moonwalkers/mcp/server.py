@@ -38,8 +38,9 @@ from moonwalkers.contracts.pipeline_result import (
     TwinRecord,
 )
 from moonwalkers.control.manual import check_behavior
-from moonwalkers.control.program import IndexProgram, runnable_behaviors
+from moonwalkers.control.program import check_program, runnable_behaviors
 from moonwalkers.generators.base import (
+    CutoutRun,
     GeneratorError,
     GeneratorRequest,
     GeneratorRun,
@@ -58,6 +59,7 @@ from moonwalkers.kb import (
     validate_machine_key,
 )
 from moonwalkers.orchestrator import (
+    Cutout,
     InputPhoto,
     JobRequest,
     MachineHint,
@@ -71,10 +73,13 @@ from moonwalkers.orchestrator.router import ROUTES
 from moonwalkers.pipelines import OWNERS, Pipeline, default_pipelines
 from moonwalkers.pipelines.b.assemble import AxisName
 from moonwalkers.pipelines.b.build import REQUEST_FILE, build_run
+from moonwalkers.pipelines.b.dry_run import dry_run
 from moonwalkers.pipelines.b.inspection import inspect_mesh, preview_parts, preview_parts_spec
 from moonwalkers.pipelines.b.mesh_tools import (
     CircleFit,
-    fit_circles_along,
+    box_within,
+    direction_of,
+    fit_circles_across,
     load_mesh,
     orientation_matrix,
     render_views,
@@ -83,6 +88,7 @@ from moonwalkers.pipelines.b.mesh_tools import (
 from moonwalkers.pipelines.b.part_cuts import PartCut
 from moonwalkers.pipelines.b.parts_spec import (
     EXTENT_FACTS,
+    HoldDrive,
     PartsSpec,
     SizeCheck,
     SpecJoint,
@@ -90,6 +96,7 @@ from moonwalkers.pipelines.b.parts_spec import (
 )
 from moonwalkers.pipelines.b.photos import PhotoPlan, check_photos
 from moonwalkers.pipelines.b.pipeline import (
+    CUTOUTS_DIR,
     GENERATOR_DIR,
     GENERATOR_RECORD,
     INSPECT_DIR,
@@ -99,6 +106,7 @@ from moonwalkers.pipelines.b.pipeline import (
     PipelineB,
     ReferenceFacts,
     RunFolderConflict,
+    describe_cutout,
     generated_mesh,
     size_checks,
 )
@@ -118,6 +126,9 @@ from .reports import (
     CircleAlongReport,
     CircleFitReport,
     CirclesReport,
+    CutoutPreview,
+    DryRunReport,
+    FileValidation,
     GenerationReport,
     HoleReport,
     InspectionReport,
@@ -125,6 +136,7 @@ from .reports import (
     JobList,
     JointPreview,
     KnowledgeBaseReport,
+    NumberedIssue,
     PartPreview,
     PartsPreviewReport,
     PreviewReport,
@@ -147,13 +159,17 @@ fact cited. Follow docs/agent-procedure.md. The usual order is:
 - start_run, then add_input for each machine photo, with its view in the operator's words when
   there are several (decision 0022). Photos uploaded in the dashboard are already a job:
   list_jobs finds it, and you continue it from add_reference_source;
+- preview_cutouts (open its sheet): where a photo's cut-out keeps what stands in front of the
+  machine or loses part of it, give it a cutout with set_photo (decision 0029), which also
+  corrects a view or use;
 - add_reference_source, identify_machine, add_fact and add_control (cited reading notes);
 - generate_geometry, then inspect_geometry (open the PNG views it returns);
 - one moving part about +x (decision 0012): add_joint and set_scale;
 - several parts and joints (decisions 0027, 0028): set_spec_frame, set_cut_list, set_spec_part
   and set_spec_joint for each, set_scale_length, set_size_checks; fit_circles measures round
   parts along any axis;
-- then preview_twin (look at every part's view), then submit_twin.
+- then preview_twin (look at every part's view), dry_run_twin until it is clean, then
+  submit_twin.
 Runs and files live in the data folder; tool paths are relative to it."""
 
 READ_ONLY = ToolAnnotations(read_only_hint=True, open_world_hint=False)
@@ -191,6 +207,10 @@ class UnconfiguredGenerator(Hunyuan3DGenerator):
             f"the image-to-3D generator is not configured: set {GEN_ROOT_ENV} for the MCP server "
             "(docs/setup/generators.md)"
         )
+
+    def cut_out(self, request: GeneratorRequest) -> CutoutRun:
+        self.generate(request)  # raises the same message
+        raise AssertionError("unreachable")
 
 
 def default_generator() -> ImageTo3DGenerator:
@@ -265,6 +285,10 @@ def create_server(
             facts=[f.key for f in reference.facts],
             control=[b.behavior_id for b in reference.control],
             issues=len(reference.issues),
+            issue_list=[
+                NumberedIssue(number=n, severity=i.severity, message=i.message, ref=i.ref)
+                for n, i in enumerate(reference.issues, start=1)
+            ],
         )
 
     def save_notes(run_dir: Path, change: Callable[[dict[str, Any]], None]) -> ReferenceFacts:
@@ -473,6 +497,67 @@ def create_server(
                 generator_input=generator_input(plan) if is_photo else None,
             )
 
+    @server.tool(annotations=LOCAL_WRITE)
+    def set_photo(
+        run: str,
+        source_id: str,
+        view: PhotoView,
+        use: PhotoUse | None = None,
+        cutout: Cutout | None = None,
+    ) -> SourceAdded:
+        """Correct a machine photo already added: its view, its use, or how the generator cuts
+        the machine out of it, before generate_geometry (refused after). Gives the photo's whole
+        entry: leaving out use or cutout resets them to the default.
+        - cutout (decision 0029): without it, the generator keeps the photo's most salient
+          object, which in a lab is often a sign, a box or a monitor in front of the machine.
+          Coordinates are fractions (0 to 1) of the photo turned upright, from its top left.
+          {"method": "sam", "box": [x0, y0, x1, y1], "points": [{"x", "y", "keep"}]}: Segment
+          Anything inside the box; points with keep true on the machine, keep false on what to
+          leave out. {"method": "crop", "box": [...]}: the automatic removal inside the box only.
+          {"method": "mask", "mask": "<PNG in the data folder>"}: a mask a person drew, white or
+          opaque on the machine. {"method": "auto", "edits": [...]}: the automatic removal, with
+          edits on it. "min_piece" (default 0.02): separate pieces smaller than this share of
+          the largest are dropped, after the edits; 0 keeps all.
+        - cutout "edits" (decision 0041), on any method, drawn in order, a later one winning:
+          {"op": "add" or "remove", "points": [[x, y], ...], "note": "what it covers"} is a
+          polygon (3 points or more); with "width" (a fraction of the photo's width, at most
+          0.2) it is a line through the points (2 or more): a cable, a hose. Polygons are hard
+          to place by eye on a busy photo: after a few boxes and points, ask the user to draw
+          the cut-out in the dashboard (the job's page, "Edit the cut-out"), or to skip.
+        Check the result with preview_cutouts before generating."""
+        with guarded():
+            photo = InputPhoto.model_validate(
+                {"view": view, "use": use, "cutout": cutout.model_dump() if cutout else None}
+            )
+            run_dir = ws.run_dir(run)
+            request = ws.set_photo(run_dir, source_id, photo)
+            source = next(s for s in request.sources if s.source_id == source_id)
+            return SourceAdded(
+                run=run,
+                source=source,
+                inputs=[s.source_id for s in request.sources],
+                generator_input=generator_input(check_photos(request.sources, request.photos)),
+            )
+
+    @server.tool(annotations=LOCAL_WRITE)
+    def preview_cutouts(run: str) -> CutoutPreview:
+        """Cut the machine out of the photos the generator will get, and of evidence photos
+        given a cutout, as the generator would, without generating (seconds; decision 0029).
+        Writes <run>/cutouts/ (prepared PNGs and sheet.png), overwriting an earlier preview.
+        Open the sheet: if a cut-out keeps what stands in front of the machine or loses part of
+        it, give the photo a cutout with set_photo and preview again."""
+        with guarded():
+            run_dir = ws.run_dir(run)
+            request = ws.request(run_dir)
+            pipeline = PipelineB(generator_factory(), data_dir, run_dir, photos=request.photos)
+            done = pipeline.preview_cutouts(request.sources, run_dir / CUTOUTS_DIR)
+            return CutoutPreview(
+                run=run,
+                sheet=str(done.sheet),
+                photos=[describe_cutout(name, info) for name, info in done.done.items()],
+                seconds=done.seconds,
+            )
+
     # -------------------------------------------------------------------- reading notes
     @server.tool(annotations=LOCAL_WRITE)
     def add_reference_source(
@@ -609,11 +694,28 @@ def create_server(
         spec["program"]["rows"], one row per step as the manual prints it: [step,
         step_size_deg, feed_deg_s (or the Step# for G96), loop_count, g_code], for example the
         manual's programming examples. It is checked now, and the build writes a program folder
-        for Isaac Sim. A manual machine (decision 0025; docs/agent-procedure.md) takes three:
-        a "state_machine" switch (spec inputs, on_when, start_input, off_why, not_described), a
-        "lookup_table" of speeds (spec joint, switch, rows of rpm, initial_rpm, change_only_when,
-        run_up_s, coast_down_s) and a "command_set" of the operator's commands with scenarios
-        (spec switch, speed, quill, commands, scenarios, default_scenario), each checked here;
+        for Isaac Sim. A robot arm's program in igus Robot Control's own XML (decision 0033)
+        goes in spec["program"] as {"format": "irc_xml", "xml": the .xml file's text, "axes":
+        {"A1": joint id, ..., "A6": joint id}}: Joint moves (a1-a6 in degrees, velPercent,
+        acc), Wait, Output and an endless Loop; linear moves are refused. LinkerBot SDK calls
+        for an L20 right hand (decision 0038) go in spec["program"] as {"format":
+        "linkerhand_sdk", "hand_joint": "L20", "hand_type": "right", "slots": {SDK slot: joint
+        id, the 16 driven joints}, "calls": [{"call": "set_speed", "speed": 5 values},
+        {"call": "finger_move", "pose": 20 values}, {"call": "sleep", "seconds": s}]}, values
+        0-255 as the SDK takes them (packaged example: linkerhand-l20-test-grasp). A Haas mill
+        program in G and M codes (decisions 0035, 0036) goes in spec["program"] as {"format":
+        "haas_gcode", "text": the program as the manual prints it, "machine": {"axes": {"X":
+        {"joint_id", "direction": Haas's + as the tool's motion against the work in the twin's
+        frame, "home": "plus_end" or "minus_end"}, "Y": ..., "Z": ...}, "rotary" (A, B; a
+        trunnion only), "tool_part", "work_part", "spindle", "carousel", "pockets"}, "setup":
+        {"units", "work_offsets", "tools", "stock_height", "start_pocket", "why": the reasons,
+        stand-ins labelled}}; each axis's sliding joint needs limits and a cited top speed (its
+        rapid). Packaged example: haas-o40001-basic-program. A manual machine
+        (decision 0025; docs/agent-procedure.md) takes three: a "state_machine" switch (spec
+        inputs, on_when, start_input, off_why, not_described), a "lookup_table" of speeds
+        (spec joint, switch, rows of rpm, initial_rpm, change_only_when, run_up_s,
+        coast_down_s) and a "command_set" of the operator's commands with scenarios (spec
+        switch, speed, quill, commands, scenarios, default_scenario), each checked here;
         the build then writes a controls folder with live controls for Isaac Sim."""
         with guarded():
             run_dir = ws.run_dir(run)
@@ -629,7 +731,7 @@ def create_server(
                 citations=citations,
             )
             if runnable_behaviors([behavior]):
-                IndexProgram.from_behavior(behavior)  # refuses a program that cannot run
+                check_program(behavior)  # refuses a program that cannot run (0016, 0033)
 
             def put(data: dict[str, Any]) -> None:
                 kept = [b for b in data["control"] if b["behavior_id"] != behavior_id]
@@ -654,6 +756,50 @@ def create_server(
 
             def put(data: dict[str, Any]) -> None:
                 data["issues"].append(issue.model_dump(mode="json"))
+
+            return summary(run_dir, save_notes(run_dir, put))
+
+    @server.tool(annotations=LOCAL_WRITE)
+    def correct_issue(
+        run: str,
+        number: int,
+        severity: Literal["info", "warning", "error"] | None = None,
+        message: str | None = None,
+        ref: str | None = None,
+        withdraw: bool = False,
+    ) -> ReferenceSummary:
+        """Correct or withdraw an issue in the reading notes, before the twin is built: one that
+        turned out wrong, or went stale when a later change fixed what it described (v10's and
+        v11's note of a flap that v10's cuts removed). `number` is its place in the summary's
+        issue_list, from 1. Give only what changes; ref="" clears what it concerns. withdraw
+        takes it out, which renumbers the ones after it. Only issues added with add_issue are
+        here: the build's own (stand-ins, patches, checks) come from the spec and cannot be
+        corrected, only made unneeded. A built twin's issues are part of its record for good."""
+        with guarded():
+            run_dir = ws.run_dir(run)
+            need_reference(run_dir)
+            changes = {
+                k: v
+                for k, v in (("severity", severity), ("message", message), ("ref", ref))
+                if v is not None
+            }
+            if withdraw and changes:
+                raise ToolError("withdraw an issue, or correct it, not both")
+            if not withdraw and not changes:
+                raise ToolError("nothing to correct: give severity, message or ref, or withdraw")
+            if "ref" in changes and changes["ref"] == "":
+                changes["ref"] = None
+            if message is not None and not message.strip():
+                raise ToolError("an issue needs a message: withdraw it instead")
+
+            def put(data: dict[str, Any]) -> None:  # after the refusal of a built run
+                held = len(data["issues"])
+                if not 1 <= number <= held:
+                    raise ToolError(f"no issue {number}: the notes hold {held}, numbered from 1")
+                if withdraw:
+                    del data["issues"][number - 1]
+                else:
+                    data["issues"][number - 1] |= changes
 
             return summary(run_dir, save_notes(run_dir, put))
 
@@ -767,21 +913,31 @@ def create_server(
         run: str,
         up: AxisName,
         front: AxisName,
-        along: Literal["x", "y", "z"],
+        along: Literal["x", "y", "z"] | tuple[float, float, float],
         at: list[float],
         yaw_deg: float = 0.0,
+        within: dict[Literal["x", "y", "z"], tuple[float, float]] | None = None,
     ) -> CirclesReport:
         """Fit a circle to the oriented mesh's surface in a thin slice across `along` at each
         position in `at` (model units, after orienting and turning by yaw_deg, as
         inspect_geometry): where a round part's axis is when it is not along +x, such as a
         column, a quill or a guard along z, or a hub along y. `round` fits are the ones to
         trust; a fit's centre is a point in the twin's axes, a joint's `point` or a cut
-        cylinder's centre. Several slices along one part agree when it is straight."""
+        cylinder's centre. Several slices along one part agree when it is straight.
+
+        For a part at an angle (an arm's link), `along` can be a direction, [dx, dy, dz]: a
+        slice across an axis cuts a slanted round part in an ellipse. A position in `at` is
+        then the distance along the unit direction from the origin (a point p is in the slice
+        when p . direction = position). `within` keeps only the surface inside a box, as ranges
+        on some of the twin's axes, {"x": [lo, hi], "z": [lo, hi]} (model units): use it when a
+        slice crosses several parts and the part to measure is not the largest."""
         with guarded():
             run_dir = ws.run_dir(run)
             mesh = transformed(
                 load_mesh(generated_mesh(run_dir)), orientation_matrix(up, front, yaw_deg)
             )
+            direction = direction_of(along)
+            box = box_within(within)
             fits = [
                 CircleAlongReport(
                     position=fit.x,
@@ -792,9 +948,14 @@ def create_server(
                     coverage=fit.coverage,
                     round=fit.round,
                 )
-                for fit, centre in fit_circles_along(mesh, along, at)
+                for fit, centre in fit_circles_across(mesh, direction, at, box=box)
             ]
-            return CirclesReport(run=run, along=along, fits=fits)
+            return CirclesReport(
+                run=run,
+                along=along,
+                within={axis: (lo, hi) for axis, (lo, hi) in within.items()} if within else None,
+                fits=fits,
+            )
 
     def generator_input(plan: PhotoPlan | None) -> str:
         if plan is None:
@@ -987,6 +1148,8 @@ def create_server(
         method: str,
         yaw_deg: float = 0.0,
         base_z: float | None = None,
+        hold_drive: HoldDrive | None = None,
+        self_collision: Literal["off", "check", "on"] = "off",
         decided_by: str = "Claude Code (agent)",
     ) -> SpecStatus:
         """Start or change a spec of several parts and joints (decision 0027): how the mesh is
@@ -994,8 +1157,13 @@ def create_server(
         y the machine's own left, z up), the twin's origin (on the base plane, base_z or the
         lowest point, under origin_xy in model units: the spindle's axis on a drill press), the
         part that stays fixed and keeps every face no cut takes, and `method`: how the spec was
-        made, from which measurements and photos ([INFERENCE] for judgement). Then
-        set_cut_list, set_spec_part and set_spec_joint for each, set_scale_length."""
+        made, from which measurements and photos ([INFERENCE] for judgement). `hold_drive`
+        (decision 0032) holds driven joints stiffer than the exporter's default (stiffness 100,
+        damping 20), for an arm whose links sag under gravity: stiffness 10000 and damping 200,
+        with `why`. `self_collision`: parts no joint joins pass through each other ("off",
+        decision 0017), get a check file where they collide ("check"), or collide in the twin
+        ("on", once a person's check of that file shows no jam). Then set_cut_list,
+        set_spec_part and set_spec_joint for each, set_scale_length."""
         with guarded():
             run_dir = ws.run_dir(run)
             frame = {
@@ -1005,6 +1173,8 @@ def create_server(
                 "origin_xy": list(origin_xy),
                 "base_z": base_z,
                 "fixed_part": fixed_part,
+                "hold_drive": hold_drive.model_dump() if hold_drive else None,
+                "self_collision": self_collision,
                 "decided_by": decided_by,
                 "method": method,
             }
@@ -1104,9 +1274,12 @@ def create_server(
         - Several parts (decision 0027): cut, place the stand-ins and scale into preview_parts/,
           with views of the cuts, the parts and each part alone (look at every one: a leftover
           shows only there), the size checks, the twin's issues, and `holes`: open edges where
-          removed faces met a cut part, each to patch or to check a stand-in covers. With
-          photos=true, the parts are also drawn over each photo the generator was fed (about a
-          minute a photo)."""
+          removed faces met a cut part, each to patch or to check a stand-in covers. Parts
+          whose meshes NVIDIA's validator would warn about (zero-area faces, non-manifold points)
+          are among the issues, with the points in model units: fix them before submitting. The
+          issues end with the spec's warnings (decision 0041): a base on a small slab, loose
+          pieces inside a stand-in's travel, no size checks. With photos=true, the parts are
+          also drawn over each photo the generator was fed (about a minute a photo)."""
         with guarded():
             run_dir = ws.run_dir(run)
             need_spec(run_dir)
@@ -1126,10 +1299,47 @@ def create_server(
                 body_faces=p.body_faces,
                 spindle_faces=p.spindle_faces,
                 size_checks=size_checks(p, ws.reference(run_dir)),
+                mesh_faults=preview.mesh_faults,
                 views={name: str(path) for name, path in preview.views.items()},
             )
 
     # ------------------------------------------------------------------------------- submit
+    @server.tool(annotations=LOCAL_WRITE)
+    def dry_run_twin(run: str) -> DryRunReport:
+        """Build the run as submit_twin would, but in a new scratch copy of the data folder
+        (data/scratch/<date>_dry-run-<NNN>/), then run our validator and NVIDIA's on the twin,
+        every check file and the controls. Nothing is stored for real, so run it before
+        submit_twin: a submitted version is kept for good. Fix what it finds through the tools
+        and dry-run again until `clean` (the lab's machines plan, tool gap 7). `spec_warnings`
+        (decision 0041) are not part of `clean`: a base on a small slab (set base_z and cut what
+        is below), loose pieces inside a stand-in's travel (loose_pieces "remove", or a cut), no
+        size checks (set_size_checks). Fix each, or record why with add_issue."""
+        with guarded():
+            run_dir = ws.run_dir(run)
+            need_spec(run_dir)
+            done = dry_run(
+                run_dir,
+                data_dir,
+                need_reference(run_dir),
+                generator_factory(),
+                pipelines=available,
+                clock=clock,
+            )
+            return DryRunReport(
+                run=run,
+                scratch_run=str(done.run_dir),
+                message=done.message,
+                built=done.built,
+                clean=done.clean,
+                files=[
+                    FileValidation(
+                        file=str(f.file.relative_to(done.run_dir)), ours=f.ours, nvidia=f.nvidia
+                    )
+                    for f in done.files
+                ],
+                spec_warnings=done.spec_warnings,
+            )
+
     @server.tool(annotations=LOCAL_WRITE)
     def submit_twin(run: str) -> SubmitReport:
         """Build the twin through the orchestrator. It stores the result and a new twin version

@@ -6,12 +6,175 @@ catalogs) into **functional digital twins** exported as OpenUSD (`.usd`) for NVI
 "Functional" = moving parts (joints) **and** control logic, confirmed by our advisors (Dr. Bingbing Li,
 Dr. Thomas Lu). Full background: `docs/research/project-context.md` (read sections as needed, don't load it all).
 
-## Current phase: drafting the lab's machines plan (the drill-press plan is done)
-**Start here:** `docs/lab-machines-plan.md`. It holds the hand-off of 2026-11-09, on branch
-`docs/lab-machines-plan`. The plan is drafted below it (2026-11-09: Phases 0-8, a scorecard of
-measures). Daniel answered eight of its nine questions the same day ("Decided on review" there),
-and the plan waits for his approval, before any build. The history
-below is the record of the PoC and the drill-press plan.
+## Current phase: the video plan, Phase 2 - the second agent run (done 2026-11-26, PR in review)
+**Start here:** `docs/video-plan.md`, "Phase 2" and "The second agent run" (the scorecard of v5
+beside v3 and v4, ten tool gaps), on branch `feat/video-phase-2-agent-run`; merge only on
+Daniel's word, then Phase 3 (video frames as photos, decision 0042) from a hand-off on its branch.
+**Phase 2's result:** a fresh agent session built `haas/tm1@v5` (run `2026-11-25_run-001`,
+transcript `baa5b454`) from the same eight-photo job as v4 in 54.4 min, 100 MCP calls to 22
+tools, no held-back file opened before `submit_twin`; quotes 61 found, 1 on another page, 0
+missing; both validators clean; no spec warnings. It corrected the three cut-outs with
+`set_photo` edits (IoU 0.841, 0.914, 0.867 against v3's masks) and offered the dashboard's
+drawing; Daniel declined, so he drew nothing. **Daniel's Isaac Sim check (2026-11-26): levels 1,
+2 and 3 met**: it stands on its base, no shards; a gap under the head; but the agent set the
+arm's hold (10000, 200), not decision 0034's (100000, 632.5), so the head rests 0.64 mm low and
+O40001's tip runs 0.645 mm off the path (v3 0.017 mm; the scorecard's 0.63). On v3's cut-outs its
+mesh matches the photos about as v3's (0.750, 0.769, 0.830 against 0.751, 0.797, 0.842); the
+scorer's own IoU uses each run's cut-outs (a gap). v5 is unreviewed: the review is Daniel's.
+**Phase 1 is done** (PR #40 merged): decision 0041 accepted by Daniel (2026-11-25): ordered edits
+(polygons and lines to add or remove) on any cut-out and an `auto` method, drawn in a job's page
+("Edit the cut-out", previewed by the API with `MOONWALKERS_GEN_ROOT`) or set by `set_photo`;
+`... pipelines.b cutouts <run> --compare <masks>` prints IoU (v3's masks as edits: 0.999, 0.992,
+0.997). `pipelines/b/spec_warnings.py` warns in `preview_twin` and `dry_run_twin`
+(`spec_warnings`) of a slab under the twin, shards in a replacing stand-in's travel and no size
+checks; never changes `clean` (v4: five; v3, VF-3, arm: none). Daniel drew the TM-1's three
+corners in "roughly 3 or 4 minutes", IoU 0.879, 0.933, 0.873 against v3's masks. The T33901's
+crank becomes an issue in its next version (Daniel). The weekly meeting of 2026-11-26 is cancelled
+(Thanksgiving); the advisors' page of the plan comes next week (Daniel). **The advisors (meeting of 2026-11-19):** the cut-out drawing tool,
+then a second agent run: yes; video input: approved; the scorecard accepted as is
+([decision 0039](docs/decisions/0039-the-scorecard.md)); the VF-3's Settings 78 and 30 and the
++A/+B jog: ask at the next visit; the lab's iRC program for the arm: "sometime next week" (the
+week of 2026-11-30). Proposed order: Phase 1 the cut-out tool (decision 0041), Phase 2 the second
+agent run (the TM-1), Phase 3 video frames as photos (decision 0042, ffmpeg found on the PATH),
+Phase 4 if time allows. The semester ends about 2026-12-17.
+**The lab visit of 2026-11-19:** no lab member could meet Daniel (custodial staff only), so
+nothing was operated or answered. His 34 photos and 8 videos (4K, ~60 fps) are filed by machine
+(`inputs/photos/`, `inputs/videos/`, `SOURCES.md`, SHA-256 checked) on 2026-11-25. They settle:
+the VF-3's trunnion is a **TR160** (its plate) and its control the **Classic Haas Control** (its
+keys); the TM-1's back is seen. **The arm's files are of the lab's other ReBeL, the 01**
+(plate "REBEL-6DOF-01"; `data/machines/igus-rebel6dof01/`), not the twin's 02 (Daniel,
+2026-11-25). The twins are unchanged; what the files settle is noted in the runs' `RUN.md`.
+**The lab's machines plan is complete** (PR #35 merged). The record: `docs/lab-machines-report.md`
+(section 8.1 now holds the advisors' answers); the advisors' page
+https://claude.ai/artifact/3kcdDKCn5AZExqbsF8oJ6B.
+Daniel approved `haas/tm1@v3`, `haas/vf3@v1` and `igus/rebel6dof02@v5` in the dashboard
+(2026-11-17), so requests reuse them. He **rejected `haas/tm1@v4`** (2026-11-18: "Mesh was broken
+in multiple spots, out of place, and holes were present where they shouldn't have been.").
+**Phase 8 is done** (2026-11-18; PR #35, merged):
+- A fresh agent session built `haas/tm1@v4` (run `2026-11-18_run-001`) from an eight-photo
+  dashboard job through the MCP tools, recorded by Daniel: 38.5 min, 88 calls to 20 of the 28
+  tools, 51 of 51 checkable quotes found, `dry_run_twin` clean at once. It used SAM alone for
+  the cut-outs (no drawn masks), so its mesh matches the photos less than v3's (IoU 0.61-0.77
+  against 0.75-0.84), stands on a generated 10 in pedestal (`base_z` unset), and keeps shards
+  and holes. **Levels 2 and 3 met** (Daniel's check, 2026-11-18); rejected for its mesh.
+  It skipped `set_size_checks`. Ten tool gaps: report, section 8.3.
+- Fixed: `mill_export.measure_geometry` puts the tool on the spindle joint's axis when it is
+  vertical, not the mean of the nose's lowest face (decision 0035, update, for Daniel's review);
+  v3's and the VF-3's programs unchanged; the fixed folder is
+  `data/machines/haas-tm1/programs/2026-11-18_haas-o40001-basic-program_v4/`.
+- The HA5C v3 and T33901 v11 still build (staged dry runs, clean). `docs/tool-guide.md` says how
+  the lab plan's new tools did.
+**Phase 7 is done** (PR #34, merged on 2026-11-17 on Daniel's word; decisions 0037 and 0038
+accepted by Daniel 2026-11-17; research note `docs/research/2026-11-17-l20-hand-sdk-and-models.md`):
+- `igus/rebel6dof02@v5` (run `2026-11-17_run-002`, `compose_v5.py` in
+  `part_cutting/2026-11-17_spec/`): the hand as labelled stand-ins on LinkerBot's right L20
+  model's frames (the generated hand contradicts the photos; the meshes read for sizes, not
+  imported), 21 joints (16 driven, 5 following), 27 moving joints in one articulation; the
+  hand's parts pass through each other (the spec's new `collide_apart`). The exporter now writes
+  a mimic follower with no speed cap and limits 2° clear of its leader's reach (v4 blew up
+  without it). **Level 2 met** (Daniel's check, 2026-11-17): ends within 0.15°.
+- `control/linkerhand.py` and `control/hand_export.py`: LinkerBot SDK calls (`set_speed`,
+  `finger_move`, `sleep`) as a program, values to angles by the SDK's `mapping.py`, slots bound
+  to joints by their cited limits; `... control run linkerhand-l20-test-grasp --twin
+  igus/rebel6dof02@v5`. **Level 3 met** (Daniel's check, 2026-11-17): open, fist, open within
+  0.86° of the plan; the thumb passes through the fingers (logged; the maker's meshes overlap at
+  the fist preset too). Check guide sections 15 and 16.
+- Right hand and LinkerBot's model stay [INFERENCE] until the visit list's item 14. The scorer
+  compares the arm only; the hand is a second model it does not read (a tool gap).
+**Phase 6 is done** (PR #33, merged on 2026-11-17 on Daniel's word; branch
+`feat/lab-phase-6-vf3`; decision 0036 accepted by Daniel 2026-11-17). Both Haas mills are at
+level 3, as the advisors asked before video. `haas/vf3@v1` (run `2026-11-16_run-001`, spec
+by `data/machines/haas-vf3/part_cutting/2026-11-16_spec/compose_spec.py`): the generated
+enclosure, scaled by its cited 78.8 in height, with stand-ins inside for the saddle, the table,
+the head, the nose and the TR160 trunnion (`a_axis` ±120°, `b_axis` unlimited, 80 °/s). The spec's
+`hidden_in_checks` hides the enclosure in check files and program folders, never in `twin.usdc`
+(`checks/inside.usdc` is the twin with it hidden). **Level 2 met** (Daniel's check, 2026-11-17):
+every limit within 0.01 mm or 0.01°, the head holds within 0.019 mm. A `b_axis` target typed in
+Isaac Sim goes a turn at a time (360 from 90 went back to 0). Decision 0036: A and B in the Haas reader (G00 at the top speed, G01 on one rotary axis
+at Settings 34 and 79's diameter, simultaneous moves refused as needing G93, M10-M13 logged, an
+unlimited joint planned within ±180°), and the stock and path on the platter. Programs
+`haas-o40001-basic-program-vf3` and the labelled test `moonwalkers-vf3-test-tilt-and-turn`, in
+`data/machines/haas-vf3/programs/2026-11-17_*_v1/`. **Level 3 met for the VF-3** (Daniel's check,
+2026-11-17): the tip within 0.021 mm of the path, A and B within 0.004° of the plan; +A's and +B's
+directions and homes are stand-ins until the lab's jog (meeting of 2026-11-19 items). The MCP tool
+`set_spec_frame` cannot set `hidden_in_checks` yet (a tool gap for Phase 8).
+**Phase 5 is done** (PR #32, merged on 2026-11-16 on Daniel's word; branch
+`feat/lab-phase-5-mill-programs`): research note
+`docs/research/2026-11-16-haas-mill-programs.md` (+X, +Y, +Z, home and the tool tip from the
+manuals' pages; X home a stand-in); decision 0035 (accepted by Daniel 2026-11-16): our own
+reader of Haas's codes, no library (`control/haas_gcode.py`), program folders by
+`control/mill_export.py` with a stand-in tool touched off on the twin, stock and the drawn path;
+the runner drives sliding joints and a speed-only spindle; `control compare` measures the tool
+tip. Haas's O40001 and O40006 are packaged; their folders are
+`data/machines/haas-tm1/programs/2026-11-16_*_v3/`. **Level 3 met for the TM-1** (Daniel's check,
+2026-11-16): the tip within 0.017 mm of the path, every block on time within 0.01 s; Z lags up to
+1.84 mm along the path while rising at the rapid (the speed cap [INFERENCE], logged).
+**Phase 4 is done** (PR #31, merged on 2026-11-11 on Daniel's word; branch `feat/lab-phase-4-tm1`):
+sources in `docs/research/2026-11-11-haas-tm1-sources.md` (Y travel 12 in, from Haas's 2002
+addendum; today's pages say 16) and `pipelines/b/haas_tm1.reference.json`. `haas/tm1@v3` (run
+`2026-11-11_run-003`; spec by `data/machines/haas-tm1/part_cutting/2026-11-11_spec/compose_spec.py`)
+is generated from **three** corners (the back right one, hidden by a sign and a stool, pulled the
+pendant to the back in a four-corner trial), with the head cut and stand-ins for the saddle, the
+table, the spindle nose and the 10-pocket carousel; decision 0034 (accepted by Daniel
+2026-11-11). Builds write `checks/slide.usdc` for driven sliding joints; the scorer reads their
+ranges in mm; sliding joints now hold with the twin's `hold_drive` (v2's head sank 100 mm without
+it). **Level 2 met by v3** (Daniel's check, 2026-11-11): the head holds within 0.014 mm, every
+axis reaches both ends within 0.01 mm, the carousel indexes 36 deg. A target stepped by hand
+moves an axis up to 224 mm/s, over the cited 84.7 (the stiff hold): programs move the target
+along their path (Phase 5's hand-off).
+**Phase 3 is done** (PR #30, merged on 2026-11-10 on Daniel's word; branch
+`feat/lab-phase-3-rebel-arm-control`): the research note `docs/research/2026-11-10-irc-programs-and-cri.md`;
+decision 0033 (accepted by Daniel 2026-11-10 "as is until we know if we get the program from
+the lab"): iRC's own XML, read by `control/irc.py` and planned as synchronised
+joint moves from the twin's photographed pose, written by `control/arm_export.py`; program and
+controls folders now hold and collide as their twin does. The lab shared no program, so a
+labelled test program, `rebel-test-joint-moves`, is in
+`data/machines/igus-rebel6dof02/programs/2026-11-10_rebel-test-joint-moves_v3/`. **Level 3 met**
+(Daniel's Isaac Sim check, 2026-11-10): joints within 0.29° of the plan at 45.00°/s, no
+collisions; logged: "some motions cause certain parts of the mesh to move where it shouldn't
+have": when joint 2 turns, part of the column comes with it (v3's cut list [INFERENCE]).
+**The lab's program for the arm** comes "at a later date", through Dr. Li's assistant (Daniel,
+2026-11-16); until then the labelled test program stands as level 3. When it comes, decision
+0033 is revisited and the program runs on the twin (the plan, Phase 2's "Waiting, beside this
+phase").
+The plan was approved on 2026-11-09 (PR #27; Daniel's answers in its "Decided on review").
+**Phase 1 is done** (PR #28, merged on 2026-11-09 on Daniel's word):
+- **Done in Phase 1:**
+  - the photos are filed;
+  - Daniel chose SAM for cutting the machine out, with crop boxes and drawn masks as options. The
+    per-photo cut-out (decision 0029, accepted), its preview and `set_photo` (tool gap 1) are
+    built;
+  - tool gaps 2, 4, 5, 6 and 7 are closed (decision 0030, accepted). The MCP server has 28
+    tools: `correct_issue`, and `fit_circles` with `within` and a direction; mesh warnings in
+    `preview_twin`; `dry_run_twin`. The dashboard's upload adds picks from several folders.
+  - Haas's sources are filed: the mill manuals and the Toolroom sheet fetched (its PDFs answer
+    scripts), its three web pages saved by Daniel.
+- **Phase 2 is done** (PR #29, merged on 2026-11-10 on Daniel's word; branch `feat/lab-phase-2-rebel-arm`):
+  - `igus/rebel6dof02@v1` (run `2026-11-09_run-001`): seven parts on six joints, posed as
+    photographed; position 0 is that pose and igus's limits are shifted by each joint's angle
+    in it (decision 0031, accepted 2026-11-10). Reference facts: `pipelines/b/igus_rebel6dof02.reference.json`.
+  - A box-and-cylinder arm (`python -m moonwalkers.usd.primitive_arm <run>`, run
+    `moonwalkers-testarm/runs/2026-11-09_run-001`), checked by Daniel on 2026-11-10: every
+    joint through its range; the default drive sags 1.1-1.5 degrees, the stiff one 0.06.
+  - v1 checked the same day: both ends of every range reached. Its flaws (folds through itself,
+    loose bits, extra cable strands, a duplicate thumb) led to decision 0032 (accepted 2026-11-10): a
+    per-twin `hold_drive`, `loose_pieces: "remove"` and `self_collision` in the spec.
+    `igus/rebel6dof02@v2` (run `2026-11-10_run-001`, set up by
+    `part_cutting/2026-11-10_spec/compose_v2.py`) applies them. Daniel's check of v2 was clean
+    (it holds; no folding, flying apart or floating dots).
+  - `igus/rebel6dof02@v3` (run `2026-11-10_run-002`, `compose_v3.py` there): the strands v2
+    left cut by measured boxes, and collisions on in the twin (`self_collision` "on"). Daniel's
+    check of v3 (2026-11-10): "in a good spot"; parts no longer pass through each other, and it
+    holds within 0.043 degrees. Left for later: a wire or two still attached, and gaps on the
+    backs of the joints (likely the cut list's open seams [INFERENCE]).
+  - The scorer: `uv run python -m moonwalkers.pipelines.b.score <run> --maker
+    src/moonwalkers/pipelines/b/igus_rebel6dof02.score.json [--recording <csv> ...]` writes
+    `<run>/score/SCORE.md`.
+  - A fed photo is now fitted on a copy of at most 800 pixels (`part_views.fit_photo`): the
+    lab's 12-megapixel photos made `dry_run_twin` time out. **Restart the MCP server (`/mcp`)**
+    before an agent builds again (it also picks up decision 0032's `set_spec_frame` fields).
+
+The history below is the record of the PoC and the drill-press plan.
 
 - **The PoC is complete.** An agent built a Haas HA5C twin from one photo, and it reached all three
   success levels: a scaled model with cited facts; a spindle joint that rotates; an indexing
@@ -90,8 +253,9 @@ below is the record of the PoC and the drill-press plan.
   - Cut parts' holes are closed by the spec's `patches`; parts fixed to the frame are grey. The
     agent's MCP tools set a several-part spec piece by piece (decision 0028; procedure section
     5b).
-  - **Build in a scratch copy of `data/` first** (`build --data`) and run both validators before
-    the real build: a real build stores a version for good (v2's lesson).
+  - **Build in a scratch copy of `data/` first** and run both validators before the real build:
+    a real build stores a version for good (v2's lesson). Since 2026-11-09 one step does it:
+    `... pipelines.b dry-run <run> --reference <file>`, or the MCP tool `dry_run_twin`.
   - Masses stay placeholders: the manual gives only the 108 lb total, and per-part masses need a
     contract change discussed with the pipeline owners first (decision 0024, update). The table
     is locked in every file but `checks/unlocked.usdc`, by design. Daniel's term: "downfeed
@@ -176,7 +340,13 @@ below is the record of the PoC and the drill-press plan.
     guessed back is acceptable for this stage, with that depth kept for a machine we own;
   - **from the meeting of 2026-11-05:** masses are a bonus, not a priority (Dr. Lu); when an agent
     cannot reach a source, the user is prompted, with an option to skip it (Dr. Li,
-    `docs/agent-procedure.md`, step 2); the lab has no HA5C, so decision 0026's stand-ins stay.
+    `docs/agent-procedure.md`, step 2); the lab has no HA5C, so decision 0026's stand-ins stay;
+  - **from the meeting of 2026-11-12** (worklog 2026-11-16): the scorecard accepted, targets
+    unchanged, "always shoot for as close as possible"; keep to photos until both Haas mills
+    reach level 3, and the order stays (TM-1, VF-3, hand, agent build); the meshes look bumpy
+    and less detailed than hoped, so optimising the process and other ways to generate the mesh
+    come later; the lab's arm program comes later. **The semester ends about 2026-12-17**;
+    meetings stay weekly. Phase 8's machine: the TM-1 (Daniel left it to us).
 - **Who owns what.**
   - Pipelines A, C and D belong to their owners (Ava, Kiran, Sarkis). They replace their stubs
     in `pipelines/<a|c|d>/` (`create_pipeline()`) on their own branches. Do not build them, and
@@ -264,6 +434,8 @@ Daniel's machine, with Isaac Sim and the generators: `docs/setup/windows-dev-set
 
 Backend (run from `backend/`):
 - Install/sync Python deps: `uv sync` (creates `backend/.venv` from `uv.lock`)
+- The platform's version and its module commands: `uv run python -m moonwalkers [--version]`
+  (the version a release is tagged with; releases and PR labels: `docs/releasing.md`)
 - Tests: `uv run pytest`; without GPU/slow tests: `uv run pytest -m "not gpu and not slow"`;
   the real generator test (needs the generator environment, about 70 s):
   `$env:MOONWALKERS_GEN_ROOT = "C:\mw-gen"; uv run pytest -m gpu`
@@ -280,6 +452,12 @@ Backend (run from `backend/`):
   `request.json`. Run `uv run python -m moonwalkers.pipelines.b build <run> --reference <facts.json> --gen-root C:\mw-gen`.
   The first build generates the mesh and stops (exit 2) until `geometry_spec.json` exists. The HA5C's
   facts are in `src/moonwalkers/pipelines/b/haas_ha5c.reference.json`.
+- Try a build without storing anything: `uv run python -m moonwalkers.pipelines.b dry-run <run> --reference <facts.json>`
+  builds a copy in `data/scratch/<date>_dry-run-<NNN>/` and runs both validators on every file.
+- Check how the machine is cut out of each photo before generating (decision 0029):
+  `uv run python -m moonwalkers.pipelines.b cutouts <run> --gen-root C:\mw-gen` writes
+  `<run>/cutouts/sheet.png` in seconds. A photo's `cutout` in `request.json` (SAM box and points,
+  crop box, or drawn mask; fractions of the upright photo) replaces the automatic removal.
 - Pipelines A, C and D outside their tests (decision 0021): `uv run python -m moonwalkers.pipelines list`
   shows which are in; `... run D --input-type pdf_catalog <file or URL>... --out <file>` runs one and
   writes its checked result, storing nothing. Stubs run only in the tests (`stub_pipelines()`).
@@ -293,6 +471,16 @@ Backend (run from `backend/`):
   (the HA5C manual's examples), `... show <program>`, and `... run <program> --twin haas/ha5c[@vN]`,
   which writes `data/machines/<machine>/programs/<date>_<program>_v<N>/` (open its `PROGRAM.md`).
   A build writes `programs/<behaviour>/` into the run when a control behaviour carries `spec["program"]`.
+  An arm's program in igus Robot Control's XML (decision 0033):
+  `... run rebel-test-joint-moves --twin igus/rebel6dof02@v3 [--override 50] [--acceleration 0]`;
+  `... control compare <recording.csv> <folder>/trajectory.json` measures its recording.
+  Check in Isaac Sim: `docs/setup/isaac-sim-check.md`, section 10.
+  A Haas mill program in G and M codes (decision 0035): `... show haas-o40001-basic-program`;
+  `... run haas-o40006-cutter-comp --twin haas/tm1@v3 [--acceleration <mm/s^2, 0 for none>]
+  [--pocket-time <s>]`; `... compare <recording.csv> <folder>/trajectory.json` measures the tool
+  tip. Check in Isaac Sim: `docs/setup/isaac-sim-check.md`, section 12.
+  With a trunnion's A and B (decision 0036): `... run moonwalkers-vf3-test-tilt-and-turn --twin
+  haas/vf3@v1`; compare also measures A and B in degrees, unwrapped. Section 14.
   Check in Isaac Sim: `docs/setup/isaac-sim-check.md`, section 7.
 - A manual machine's controls (level 3, decision 0025): a switch, a speed table and the operator's
   commands with scenarios, as three control behaviours (the T33901's are in its reference file).

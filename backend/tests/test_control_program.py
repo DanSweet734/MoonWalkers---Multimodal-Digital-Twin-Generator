@@ -24,8 +24,16 @@ def test_the_manual_examples_ship_with_their_citations() -> None:
         "ha5c-manual-example-5",
         "ha5c-manual-example-5-subroutine",
         "ha5c-manual-example-6",
+        "haas-o40001-basic-program",  # Haas mill programs (decision 0035), tested on their own
+        "haas-o40001-basic-program-vf3",  # on the VF-3's platter (decision 0036)
+        "haas-o40006-cutter-comp",
+        "linkerhand-l20-test-grasp",  # SDK calls for the L20 hand (decision 0038), on its own
+        "moonwalkers-vf3-test-tilt-and-turn",  # A and B, a labelled test (decision 0036)
+        "rebel-test-joint-moves",  # an arm's iRC program (decision 0033), tested on its own
     ]
-    for path in programs.values():
+    for name, path in programs.items():
+        if not name.startswith("ha5c-"):
+            continue
         program = ProgramFile.load(path)
         assert program.behavior.kind == "program_interpreter"
         assert program.behavior.drives_joints == ["spindle_rotation"]

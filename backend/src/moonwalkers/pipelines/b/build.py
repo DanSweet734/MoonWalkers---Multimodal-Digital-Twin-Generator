@@ -22,7 +22,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from importlib.metadata import version as package_version
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from moonwalkers.contracts.pipeline_result import (
     Citation,
@@ -44,6 +44,7 @@ from moonwalkers.kb import KnowledgeBase
 from moonwalkers.orchestrator import JobRequest, Orchestrator
 from moonwalkers.pipelines import Pipeline, default_pipelines
 from moonwalkers.usd.exporter import (
+    Collisions,
     DriveSettings,
     ExportError,
     JointSettings,
@@ -77,6 +78,12 @@ VIEWS_DIR = "views"  # coloured views and photo overlays of a several-part twin 
 RECORDER_FILE = "record_joints.py"  # the joint recorder for the Isaac Sim check (Phase 1)
 SLOW_SPIN = math.radians(30.0)  # for the eye; chosen by us, not a machine fact
 SETTING_TURN = math.radians(30.0)  # where a check locks a turning joint, within its limits
+# A driven sliding joint's check runs it at its cited top speed, else at this one (chosen by us).
+SLIDE_SPEED = 0.025  # m/s
+# The slide check's velocity drive (an acceleration drive, like the exporter's): its speed error
+# under gravity is g / damping, 1 mm/s here, where the spin check's damping of 20 would let a
+# rising head fall (lab's machines plan, Phase 4). Chosen by us, not a machine fact.
+SLIDE_DAMPING = 10_000.0
 
 
 @dataclass(frozen=True)
@@ -89,10 +96,11 @@ class CheckFile:
     name: str
     shows: str
     look_for: str
-    drive: DriveSettings = field(default_factory=lambda: DriveSettings.hold(0.0))
+    drive: DriveSettings | None = None  # None: the twin's own hold (``hold_drive``)
     machine: Mapping[str, Mapping[str, Any]] = field(default_factory=dict)
     settings: Mapping[str, JointSettings] = field(default_factory=dict)
     starts: Mapping[str, float] = field(default_factory=dict)
+    collide_unjoined: bool | Collisions | None = None  # None: as the twin (decision 0032)
 
     def results(self, results: Sequence[PipelineResult]) -> list[PipelineResult]:
         """The results with this check's machine changes, validated again."""
@@ -143,6 +151,11 @@ def check_files(results: Sequence[PipelineResult]) -> list[CheckFile]:
         return j.mode is not None and j.mode.kind == name
 
     driven = [j for j in joints if kind(j, "driven") and j.joint_type == "revolute"]
+    sliding = [
+        j
+        for j in joints
+        if kind(j, "driven") and j.joint_type == "prismatic" and None not in stopped_limits(j)
+    ]
     springs = [j for j in joints if kind(j, "spring_return")]
     stops = [j for j in joints if j.adjustable_stop is not None and j.lower_limit is not None]
     locked = [j for j in joints if kind(j, "locked")]
@@ -169,6 +182,33 @@ def check_files(results: Sequence[PipelineResult]) -> list[CheckFile]:
                 f"the driven joints ({_names(driven)}) turn at 30 deg/s, for the eye",
                 "They turn slowly and steadily; nothing else moves.",
                 settings=spin,
+            )
+        )
+    if sliding:
+        checks.append(
+            CheckFile(
+                "slide.usdc",
+                f"the driven sliding joints ({_names(sliding)}) run their whole travel",
+                "On Play "
+                + "; ".join(
+                    f"'{j.joint_id}' starts at {_amount(j, stopped_limits(j)[0])} and slides to "
+                    f"{_amount(j, stopped_limits(j)[1])} at {_slide_speed(j) * 1000:.1f} mm/s"
+                    for j in sliding
+                )
+                + ". Each stops at its upper limit and stays there; nothing else moves.",
+                settings={
+                    j.joint_id: JointSettings(
+                        drive=DriveSettings(
+                            mode="velocity",
+                            target=_slide_speed(j),
+                            stiffness=0.0,
+                            damping=SLIDE_DAMPING,
+                        ),
+                        note="a run through the whole travel, for the check",
+                    )
+                    for j in sliding
+                },
+                starts={j.joint_id: stopped_limits(j)[0] for j in sliding},
             )
         )
     if springs:
@@ -260,6 +300,11 @@ def _far_end(joint: Joint) -> float:
     return max(ends, key=lambda e: abs(e - rest))
 
 
+def _slide_speed(joint: Joint) -> float:
+    """A sliding joint's speed in the slide check: its cited top speed, else ``SLIDE_SPEED``."""
+    return joint.max_velocity if joint.max_velocity else SLIDE_SPEED
+
+
 def _lock_setting(joint: Joint) -> float:
     """Where a check locks a joint: 30 deg on a turning joint, half way to its upper limit on a
     sliding one, kept within its limits."""
@@ -325,24 +370,31 @@ def build_run(
             )
         programs = program_files(results)  # a program that cannot run fails before any file
         controls = controls_files(results)  # so do controls whose specs cannot be read
-        export_twin(twin, results, path, DriveSettings.hold(0.0), data_dir)
+        hold = hold_drive(run_dir)
+        collide = twin_collisions(run_dir)
+        hidden = hidden_in_checks(run_dir)  # never in the twin itself
+        export_twin(twin, results, path, hold, data_dir, collide_unjoined=collide)
         written = [path]
         try:
             findings.extend(validate_file(path))
             errors = [i for i in findings if i.severity == "error"]
             if errors:
                 raise ExportError(f"the exported twin failed validation: {errors[0].message}")
-            for check in check_files(results):
+            for check in run_checks(run_dir, results):
                 path_ = run_dir / CHECKS_DIR / check.name
                 written.append(path_)
                 export_twin(
                     twin,
                     check.results(results),
                     path_,
-                    check.drive,
+                    check.drive or hold,
                     data_dir,
                     joint_settings=check.settings,
                     starts=check.starts,
+                    collide_unjoined=(
+                        collide if check.collide_unjoined is None else check.collide_unjoined
+                    ),
+                    hidden_parts=hidden,
                 )
                 failed = [i for i in validate_file(path_) if i.severity == "error"]
                 if failed:
@@ -350,11 +402,20 @@ def build_run(
             for program in programs:  # level 3: the program drives the joint (decision 0016)
                 folder = run_dir / PROGRAMS_DIR / program.name
                 written.append(folder)
-                write_program_folder(folder, program, twin, results, data_dir)
+                write_program_folder(  # holding and colliding as the twin does (0032, 0033)
+                    folder,
+                    program,
+                    twin,
+                    results,
+                    data_dir,
+                    hold=hold,
+                    collide_unjoined=collide,
+                    hidden_parts=hidden,
+                )
             for control in controls:  # level 3 for a manual machine (decision 0025)
                 folder = run_dir / PROGRAMS_DIR / control.name
                 written.append(folder)
-                write_controls_folder(folder, control, twin, results, data_dir)
+                write_controls_folder(folder, control, twin, results, data_dir, hold, collide)
         except BaseException:  # nothing is stored, so leave no files that claim otherwise
             for item in written:
                 shutil.rmtree(item) if item.is_dir() else item.unlink(missing_ok=True)
@@ -388,6 +449,78 @@ def write_views(run_dir: Path) -> dict[str, Path]:
     views = write_spec_views(mesh, spec, scale, Path(run_dir) / VIEWS_DIR, photos)
     shutil.copyfile(RECORDER, Path(run_dir) / RECORDER_FILE)
     return views
+
+
+def hidden_in_checks(run_dir: Path) -> list[str]:
+    """The parts a several-part spec hides in the check files and program folders (an enclosed
+    mill's guards, lab's machines plan, Phase 6); none for any other spec."""
+    spec = read_spec(Path(run_dir) / SPEC_FILE)
+    return list(spec.hidden_in_checks) if isinstance(spec, PartsSpec) else []
+
+
+def self_collision(run_dir: Path) -> Literal["off", "check", "on"]:
+    """Whether parts that no joint joins collide: a several-part spec's ``self_collision``
+    (decision 0032), else "off" (decision 0017)."""
+    spec = read_spec(Path(run_dir) / SPEC_FILE)
+    return spec.self_collision if isinstance(spec, PartsSpec) else "off"
+
+
+def twin_collisions(run_dir: Path) -> bool | Collisions:
+    """How the twin's parts collide: with ``self_collision`` "on" every unjoined pair collides
+    (decision 0032) but those within a ``collide_apart`` group (decision 0037); else none."""
+    spec = read_spec(Path(run_dir) / SPEC_FILE)
+    if not isinstance(spec, PartsSpec) or spec.self_collision != "on":
+        return False
+    if spec.collide_apart:
+        return Collisions(tuple(tuple(g.parts) for g in spec.collide_apart))
+    return True
+
+
+def run_checks(run_dir: Path, results: Sequence[PipelineResult]) -> list[CheckFile]:
+    """The run's check files: ``check_files``, and with ``self_collision`` "check" one more
+    where the parts no joint joins collide while the driven joints turn (decision 0032)."""
+    checks = check_files(results)
+    hidden = hidden_in_checks(run_dir)
+    if hidden:
+        checks.append(
+            CheckFile(
+                "inside.usdc",
+                f"the twin as built, with {', '.join(repr(p) for p in hidden)} hidden (as in "
+                "every check file and program folder), so the parts inside show",
+                "On Play nothing moves: every joint holds its modelled pose. Type a target in a "
+                "joint's drive (Property panel, Physics > Drive) and that part moves to it.",
+            )
+        )
+    if self_collision(run_dir) != "check":
+        return checks
+    spin = next((c for c in checks if c.name == "spin.usdc"), None)
+    checks.append(
+        CheckFile(
+            "self_collision.usdc",
+            "the parts that no joint joins collide with each other"
+            + (", while the driven joints turn at 30 deg/s" if spin else ""),
+            "On Play nothing jumps or flies apart (no two parts' convex hulls overlap in the "
+            "modelled pose); as the joints turn, parts stop where they meet instead of passing "
+            "through each other.",
+            settings=spin.settings if spin else {},
+            collide_unjoined=True,
+        )
+    )
+    return checks
+
+
+def hold_drive(run_dir: Path) -> DriveSettings:
+    """How the twin's driven joints hold a position: the spec's ``hold_drive`` when a
+    several-part spec gives one (decision 0032), else the exporter's default drive."""
+    spec = read_spec(Path(run_dir) / SPEC_FILE)
+    if isinstance(spec, PartsSpec) and spec.hold_drive is not None:
+        return DriveSettings(
+            mode="position",
+            target=0.0,
+            stiffness=spec.hold_drive.stiffness,
+            damping=spec.hold_drive.damping,
+        )
+    return DriveSettings.hold(0.0)
 
 
 def program_files(results: Sequence[PipelineResult]) -> list[ProgramFile]:
@@ -440,8 +573,9 @@ def _write_run_files(
     record_path = run_dir / GENERATOR_DIR / GENERATOR_RECORD
     generator = json.loads(record_path.read_text(encoding="utf-8"))
     lines = _run_notes(
-        job, stored, generator, request, request_path, reference_path, reference, findings, views
-    )
+        job, stored, generator, request, request_path, reference_path, reference, findings, views,
+        checks=run_checks(run_dir, stored),
+    )  # fmt: skip
     (run_dir / "RUN.md").write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
 
 
@@ -455,6 +589,7 @@ def _run_notes(
     reference: ReferenceFacts | None,
     findings: list[Issue],
     views: Mapping[str, Path] | None = None,
+    checks: Sequence[CheckFile] | None = None,
 ) -> list[str]:
     twin = job.twin
     details = generator["details"]
@@ -532,7 +667,7 @@ def _run_notes(
         lines += [f"- `{i.ref or '-'}`: {i.message}" for i in warnings]
         lines += ["", f"## Views (`{VIEWS_DIR}/`, decision 0023)", ""]
         lines += [f"- `{VIEWS_DIR}/{path.name}`" for path in views.values()]
-    checks = check_files(results)
+    checks = check_files(results) if checks is None else checks
     lines += ["", "## Isaac Sim check (fill in)", "", "- Isaac Sim version/build:"]
     if checks and all(not c.look_for for c in checks):  # the PoC's single spindle
         lines += [

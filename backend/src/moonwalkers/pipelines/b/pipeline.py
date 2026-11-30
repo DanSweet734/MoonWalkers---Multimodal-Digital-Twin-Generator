@@ -47,18 +47,24 @@ from moonwalkers.contracts.pipeline_result import (
     ScaleCalibration,
     Source,
 )
-from moonwalkers.generators.base import GeneratorRequest, GeneratorRun, ImageTo3DGenerator
-from moonwalkers.orchestrator.photos import InputPhoto
+from moonwalkers.generators.base import (
+    CutoutRun,
+    GeneratorRequest,
+    GeneratorRun,
+    ImageTo3DGenerator,
+)
+from moonwalkers.orchestrator.photos import SAM_MODEL, Cutout, InputPhoto
 
 from ..base import Pipeline, result_id_for
 from .assemble import AssembledParts, GeometrySpec, Vec3, assemble
 from .mesh_tools import load_mesh, render_views
-from .parts_spec import AssembledModel, PartsSpec, assemble_parts
+from .parts_spec import AssembledModel, PartsSpec, assemble_parts, loose_label
 from .photos import PhotoPlan, photo_issues, plan_photos
 
 VERSION = "0.1.0"
 SPEC_FILE = "geometry_spec.json"
 GENERATOR_DIR = "generator"
+CUTOUTS_DIR = "cutouts"  # the cut-out preview, before generating (decision 0029)
 GENERATOR_RECORD = "run.json"
 MESHES_DIR = "meshes"
 ASSEMBLY_RECORD = "assembly.json"
@@ -165,6 +171,37 @@ class PipelineB(Pipeline):
         """Step 1 alone: the job's mesh, generated now or reused from this run folder."""
         return self._photos_and_mesh(sources)[1]
 
+    def preview_cutouts(
+        self, sources: list[Source], out_dir: Path, compare_dir: Path | None = None
+    ) -> CutoutRun:
+        """The fed photos, and the evidence photos given a cut-out, cut out as the generator
+        would cut them, named by source id, with a contact sheet and each final mask: for
+        checking boxes, points, edits and masks before generating or before feeding a photo
+        (decisions 0029, 0041). Writes only into ``out_dir``, which it may overwrite: it is a
+        preview. With ``compare_dir``, each shown photo with a ``<source id>.png`` there is
+        measured against it (IoU)."""
+        plan, paths = self._photos(sources)
+        shown = [f.source.source_id for f in plan.fed] + [
+            s.source_id
+            for s, _ in plan.evidence
+            if s.source_id in self.photos and self.photos[s.source_id].cutout is not None
+        ]
+        given = {i: c for i in shown if (c := self.photos[i].cutout if i in self.photos else None)}
+        cutouts, _ = self._cutouts(given)
+        compare = {}
+        if compare_dir is not None:
+            compare = {i: m for i in shown if (m := Path(compare_dir) / f"{i}.png").is_file()}
+            if not compare:
+                raise ValueError(f"{compare_dir} has no mask named after a shown photo: {shown}")
+        return self.generator.cut_out(
+            GeneratorRequest(
+                images={i: paths[i] for i in shown},
+                out_dir=out_dir,
+                cutouts=cutouts,
+                compare=compare,
+            )
+        )
+
     def plan(self, sources: list[Source]) -> PhotoPlan:
         """Which photos the generator gets, in which slot, without generating anything."""
         return self._photos(sources)[0]
@@ -207,9 +244,12 @@ class PipelineB(Pipeline):
         images = plan.images(paths)
         generator = self.generator.for_views(images)
         if plan.grid == "single":
-            key = {"photo_sha256": plan.fed[0].source.sha256}
+            key: dict[str, Any] = {"photo_sha256": plan.fed[0].source.sha256}
         else:
             key = {"photos": {f.slot: f.source.sha256 for f in plan.fed}}
+        cutouts, cutout_key = self._cutouts(plan.cutouts())
+        if cutout_key:  # only then, so run folders from before decision 0029 still match
+            key["cutouts"] = cutout_key
         key = _json_values({**key, "generator": generator.fingerprint()})
         if record_path.is_file():
             record = _read_json(record_path)
@@ -229,7 +269,7 @@ class PipelineB(Pipeline):
                 log_path=out_dir / record["log_file"],
                 details=record["details"],
             )
-        run = generator.generate(GeneratorRequest(images=images, out_dir=out_dir))
+        run = generator.generate(GeneratorRequest(images=images, out_dir=out_dir, cutouts=cutouts))
         # Which photo filled which slot travels with the generator into every part's provenance.
         slots = {f.slot: f.source.source_id for f in plan.fed}
         params = {**run.generator.params, "photos": slots}
@@ -249,6 +289,27 @@ class PipelineB(Pipeline):
             },
         )
         return run
+
+    def _cutouts(
+        self, cutouts: Mapping[str, Cutout]
+    ) -> tuple[dict[str, dict[str, Any]], dict[str, dict[str, Any]]]:
+        """Cut-outs by image name (decision 0029): as the generator takes them, with each mask's
+        path absolute, and as the reuse key holds them, with each mask's SHA-256 instead and
+        SAM's weights named."""
+        for_generator, for_key = {}, {}
+        for slot, cutout in cutouts.items():
+            settings = cutout.model_dump(mode="json")
+            keyed = {k: v for k, v in settings.items() if k != "mask"}
+            if cutout.mask is not None:
+                mask = (self.data_dir / cutout.mask).resolve()
+                if not mask.is_relative_to(self.data_dir) or not mask.is_file():
+                    raise ValueError(f"the mask {cutout.mask!r} is not a file in the data folder")
+                settings["mask"] = str(mask)
+                keyed["mask_sha256"] = _sha256(mask)
+            if cutout.method == "sam":
+                keyed["sam_model"] = SAM_MODEL
+            for_generator[slot], for_key[slot] = settings, keyed
+        return for_generator, for_key
 
     def _check_scale_reference(self, spec: GeometrySpec) -> None:
         """The spec's centre height must be the cited one, so the scale traces to a document."""
@@ -538,6 +599,19 @@ class PipelineB(Pipeline):
         return Path(path).resolve().relative_to(self.data_dir).as_posix()
 
 
+def describe_cutout(name: str, info: Mapping[str, Any]) -> str:
+    """One line for a photo's cut-out in a preview (decisions 0029, 0041): its method, the share
+    kept, its edits, the specks dropped, and its IoU against a mask it was compared with."""
+    text = f"{name}: {info['method']}, {info['kept_share']:.1%} kept"
+    if edits := info.get("edits"):
+        text += f", {edits} edit{'' if edits == 1 else 's'}"
+    if dropped := info.get("pieces_dropped"):
+        text += f", {dropped} speck{'' if dropped == 1 else 's'} dropped"
+    if info.get("iou") is not None:
+        text += f", IoU {info['iou']:.3f} against the mask compared"
+    return text
+
+
 def generated_mesh(run_dir: Path) -> Path:
     """The run folder's generated mesh: the one ``generator/run.json`` records, else
     ``generator/mesh.glb`` (runs made before the record existed)."""
@@ -647,6 +721,16 @@ def parts_issues(spec: PartsSpec, model: AssembledModel) -> list[Issue]:
                     ref=part.part_id,
                     message=f"Cut out of the twin ({model.removed_faces[part.part_id]} faces "
                     f"of the generated mesh): {part.note}",
+                )
+            )
+        elif part.loose_pieces == "remove":
+            issues.append(
+                Issue(
+                    severity="info",
+                    ref=part.part_id,
+                    message=f"Its loose pieces are cut out of the twin "
+                    f"({model.removed_faces[loose_label(part.part_id)]} faces of the generated "
+                    f"mesh): only its largest piece is kept. {part.note}",
                 )
             )
         elif pieces[part.part_id].pieces > 1:

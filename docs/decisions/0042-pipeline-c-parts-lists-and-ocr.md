@@ -1,6 +1,6 @@
-# 0037 - Pipeline C reads a manual's parts lists, with OCR as an option
+# 0042 - Pipeline C reads a manual's parts lists, with OCR as an option
 
-- **Status:** proposed (drafted by Claude Code for Kiran, 2026-11-17). The answers to decision
+- **Status:** proposed (drafted by Claude Code for Kiran, 2026-11-17, as 0037; renumbered 0042 on 2026-11-30, when merging `main`, whose 0037 is the hand's fingers). The answers to decision
   0021's questions, at the end, are drafts for Kiran to confirm.
 - **Date:** 2026-11-17
 - **Decided by:** team (Kiran, Pipeline C's owner; Daniel for the shared `pyproject.toml` and

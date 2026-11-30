@@ -9,6 +9,7 @@ import pytest
 from pxr import Gf, Sdf, UsdPhysics
 
 from moonwalkers.usd.exporter import (
+    Collisions,
     DriveSettings,
     ExportError,
     JointCoupling,
@@ -105,6 +106,18 @@ def test_prismatic_joint_without_settings_holds_at_zero_with_a_linear_drive(slid
     assert (drive.GetStiffnessAttr().Get(), drive.GetDampingAttr().Get()) == (100.0, 20.0)
 
 
+def test_a_slide_holds_at_zero_as_stiffly_as_the_twins_hold(slider) -> None:
+    """A twin's ``hold_drive`` reaches its slides (the TM-1's head sank 98 mm on 2026-11-11
+    without it), but not the hold's target, an angle; a spin leaves the slide at the default."""
+    twin, result = slider
+    stiff = DriveSettings(target=math.radians(90), stiffness=100_000.0, damping=632.5)
+    for drive, want in ((stiff, (100_000.0, 632.5)), (DriveSettings.spin(1.0), (100.0, 20.0))):
+        stage = build_stage(twin, [result], drive)
+        linear = UsdPhysics.DriveAPI(stage.GetPrimAtPath(f"{JOINTS}/slide_travel"), "linear")
+        assert linear.GetTargetPositionAttr().Get() == 0.0
+        assert (linear.GetStiffnessAttr().Get(), linear.GetDampingAttr().Get()) == want
+
+
 def test_a_chain_is_one_articulation_from_the_root(slider) -> None:
     stage = stage_with(slider)
     parsed = UsdPhysics.UsdPhysicsLoadStageFromPrimRange(stage, [Sdf.Path.absoluteRootPath])
@@ -131,6 +144,22 @@ def test_parts_not_joined_directly_do_not_collide(slider) -> None:
         frozenset(("slide", "wheel")),
         frozenset(("arm", "wheel")),
     }
+
+
+def test_collision_groups_keep_only_their_own_parts_apart(slider) -> None:
+    """``Collisions`` (decision 0037): unjoined parts collide, except two of one group."""
+    twin, result = slider
+    stage = build_stage(twin, [result], collide_unjoined=Collisions((("slide", "arm", "wheel"),)))
+    pairs = set()
+    for part in ("base", "slide", "arm", "wheel"):
+        api = UsdPhysics.FilteredPairsAPI(stage.GetPrimAtPath(f"{ROOT}/{part}"))
+        targets = api.GetFilteredPairsRel().GetTargets() if api else []
+        pairs |= {frozenset((part, Sdf.Path(t).name)) for t in targets}
+    # slide-arm are joined; base-arm collide, since base is in no group
+    assert pairs == {frozenset(("slide", "wheel")), frozenset(("arm", "wheel"))}
+    assert bool(Collisions()) is True
+    with pytest.raises(ExportError, match="no such part"):
+        build_stage(twin, [result], collide_unjoined=Collisions((("ghost", "arm"),)))
 
 
 def test_a_twin_of_two_joined_parts_gets_no_filtered_pairs(fixed_time: datetime) -> None:

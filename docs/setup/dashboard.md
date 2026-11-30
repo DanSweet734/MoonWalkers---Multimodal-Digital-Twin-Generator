@@ -31,6 +31,9 @@ Options for `python -m moonwalkers.api`:
 - `--data <folder>`: another data folder, for example a scratch copy (section 3). The default is
   the one the MCP server uses: `MOONWALKERS_DATA_DIR`, else the repository's `data/`.
 - `--port <n>`: another port. The development server always forwards to 8000.
+- Set `MOONWALKERS_GEN_ROOT` (`$env:MOONWALKERS_GEN_ROOT = "C:\mw-gen"` in PowerShell) before
+  starting it so a job's page can preview a drawn cut-out (section 3b). The API runs only the
+  cut-out step in the generator's environment (seconds), never the 3D model (decision 0041).
 
 The API never listens beyond 127.0.0.1 and has no login. Don't expose it on a network: the input
 documents are copyrighted and kept for internal research only (`data/README.md`).
@@ -79,10 +82,13 @@ Then, in the dashboard:
    one.
 5. **Refusals.** Try uploading a PDF (pick "All files" in the file dialog): "the photo must be a
    JPEG or PNG image".
-6. **Several photos (decision 0022).** Start a job: manufacturer `Grizzly`, model `T33901`, and
-   choose four files from `data/machines/grizzly-t33901/inputs/photos/`: `front_operator_left.jpeg`,
-   `front_operator_right.png`, `table_top.png` and
-   `manual/manual_p05_studio_front-operator-left.jpg`.
+6. **Several photos (decision 0022).** Start a job: manufacturer `Grizzly`, model `T33901`.
+   Choose three files from `data/machines/grizzly-t33901/inputs/photos/`:
+   `front_operator_left.jpeg`, `front_operator_right.png` and `table_top.png`. Then choose again,
+   in `photos/manual/`, `manual_p05_studio_front-operator-left.jpg`.
+   - **Each pick adds to the photos chosen** (the lab's machines plan, tool gap 6), and the label
+     says how many are chosen. Pick `front_operator_left.jpeg` once more: the form says it is
+     already chosen and leaves it out. Each photo has a "Remove" link.
    - One row per photo appears, with a preview and a sketch of where to stand. Until each photo
      has a view, the form says "With several photos, say where you stood for each one." and
      "Start job" stays disabled.
@@ -95,10 +101,45 @@ Then, in the dashboard:
    - Start the job. Its page lists **Photos (4)**: the two corners "Used to make the 3D model",
      the other two "Kept as evidence", and the first step says "4 photos added".
 
-   Checked this way on 2026-10-24, with a script driving headless Edge on a scratch data folder
-   (worklog of that day).
+   - **No copies:** these photos are already in the machine's photo folders, so the job's sources
+     point to them, `photos/manual/` included, and `inputs/SOURCES.md` gains no line.
+
+   Checked this way on 2026-10-24, and again with the picks and the removal on 2026-11-09, each
+   time with a script driving headless Edge on a scratch data folder (worklogs of those days).
 
 Delete the copy afterwards: `Remove-Item "$env:TEMP\mw-data-try" -Recurse`.
+
+## 3b. Drawing a cut-out (decision 0041)
+Before a job's mesh is generated, each photo that feeds the generator has **Edit the cut-out** in
+its job's photo list. The editor shows the photo; once previewed, what is cut away is dimmed.
+- **Method:** "Automatic removal, with edits" (the default, needs an edit), "SAM, with a box and
+  points", "Automatic removal inside a box", or "A mask drawn outside the tools".
+- **Tools:** drag a box around the machine; click points to keep or leave out (SAM); click the
+  corners of a region to add or cut away, closing it by clicking the first corner, double-clicking
+  or pressing Enter; click along a cable or hose to add a line (or cut one away), with its width.
+  Escape drops the shape being drawn, Ctrl+Z undoes. Adds are solid outlines, cuts dashed; a later
+  edit wins where two overlap.
+- **Save** writes the photo's `cutout` into `request.json`. **Save and preview** also cuts every
+  fed photo out as the generator will (about 6 to 16 s for three photos) and shows the result; a
+  photo's line says "changed since its preview" once its cut-out changes. Without
+  `MOONWALKERS_GEN_ROOT` the preview answers with the command to run instead.
+- Once the run has generated its mesh, the cut-outs are read-only: start a new run to change them.
+
+**Phase 1's check (Daniel):** a scratch data folder holds a TM-1 job with `haas/tm1@v3`'s three
+fed photos and their views, and no cut-outs (made on 2026-11-25; nothing in the real data
+changes):
+```
+cd backend
+$env:MOONWALKERS_GEN_ROOT = "C:\mw-gen"
+uv run python -m moonwalkers.api --data ../data/scratch/2026-11-25_cutout-tool-check
+```
+Open http://127.0.0.1:8000/, the job `haas-tm1`, `2026-11-25_run-001`, and draw each photo's
+cut-out until it holds the machine and nothing in front of it. Note the time it takes. Then
+compare the three with v3's masks, drawn by script on 2026-11-11:
+```
+uv run python -m moonwalkers.pipelines.b cutouts ../data/scratch/2026-11-25_cutout-tool-check/machines/haas-tm1/runs/2026-11-25_run-001 --data ../data/scratch/2026-11-25_cutout-tool-check --compare ../data/machines/haas-tm1/runs/2026-11-11_run-003/masks
+```
+It prints each photo's IoU against v3's mask (no target in this phase, the plan says).
 
 ## 4. Real reviews
 A review on the real data is a real decision, kept with the twin version (decision 0015). Reviews

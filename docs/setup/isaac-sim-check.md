@@ -405,6 +405,427 @@ spring brings it home, now without the bounces v3-v7 had.
 report that. **If nothing moves on Play:** as in section 7, set `API = "omni.physx"` near the top
 of the pasted runner.
 
+## 10. Lab plan, Phase 3: an iRC program drives the ReBeL arm (success level 3)
+The program is a labelled test program in igus Robot Control's own XML (decision 0033), not the
+lab's: from the photographed pose, each joint alone out and back at 45 °/s (joint 1 back at half
+speed), then all six together at half speed, and home. It runs on `igus/rebel6dof02@v3`, which
+holds with its stiff drive and collides with itself, as the twin does. The folder is
+`C:\Users\Daniel Sweet\Desktop\MoonWalkers---Multimodal-Digital-Twin-Agent-Platform\data\machines\igus-rebel6dof02\programs\2026-11-10_rebel-test-joint-moves_v3\`.
+Its `PROGRAM.md` lists the 16 moves with their start and end times (24.36 s in all), in iRC's
+angles and the twin's.
+
+1. **Open the file.** File > Open that folder's `program.usdc`. The arm opens in its photographed
+   pose.
+2. **Start the runner.** Paste the whole of `run_program.py` from the folder into Window > Script
+   Editor and click **Run**. It prints one line per joint (`'rebel-test-joint-moves' on
+   .../joint1: 1080 points over 24.356 s`, and so on) and the physics API.
+3. **Start the recorder.** In a second Script Editor tab, paste `record_joints.py` from the same
+   folder and click **Run**. It prints the articulation it will record.
+4. **Press Play** and let it run about 30 s. The arm should:
+   - turn its base to one side (+45°), across to the other (-45°), and back slowly;
+   - lean the upper arm back and return; raise the forearm and return;
+   - turn the forearm, tilt the hand, turn the hand, each out and back;
+   - from about 19.8 s, move all six joints together, every joint starting and stopping at the
+     same moment, then go home by 24.4 s.
+
+   The runner prints `finished at 24.356 s` once per joint. Then press Stop; the recorder writes
+   `recordings\program_<date>_<time>.csv` in the folder and prints its path.
+5. **Watch for collisions:** a joint that stops short of a move while the others go on is parts
+   meeting (as v3's spin check did at joint 2's +78.9°), not a drive fault. Note which move.
+6. **Optional: no script.** In a new Isaac Sim session, open `program_native.usdc` and press Play
+   without the runner. It should make the same moves, trailing slightly.
+7. **Send Claude Code** the recording's path and what you saw. It runs
+   `uv run python -m moonwalkers.control compare <recording.csv> <folder>\trajectory.json`: each
+   joint's largest distance from the plan, where it ended, its top speed against 45 °/s, and when
+   each move's joints all arrived.
+
+**If nothing moves on Play:** as in section 7, set `API = "omni.physx"` near the top of the pasted
+runner.
+
+**Result (Daniel, 2026-11-10, Isaac Sim 6.2.0): level 3.** With the runner (`simulation_manager`,
+first physics step at t = 0.017 s), every joint stayed within 0.29° of the plan, reached 45.00 °/s,
+and ended within 0.02° of the photographed pose; every move's joints arrived 0.07-0.09 s before its
+planned end (counted at 0.5°, inside the deceleration). "program.usdc had no collisions".
+`program_native.usdc` "did the same motions and looked good", trailing by 0.83-1.01°. Seen and
+logged: "some motions cause certain parts of the mesh to move where it shouldn't have" (v3's cut
+list [INFERENCE]). The record is the folder's `PROGRAM.md`.
+
+## 11. Lab plan, Phase 4: the Haas TM-1's axes, spindle and carousel (success levels 1 and 2)
+`haas/tm1@v3` (run `2026-11-11_run-003`) is the generated frame (base, column, guards, chip pan,
+pendant) with the head cut from it, and stand-ins for the saddle, the table with its chip guard,
+the spindle nose and the 10-pocket carousel. Check v3. v2 (run `2026-11-11_run-002`) is the same
+build, checked by Daniel on 2026-11-11: its head sank 100 mm, because the exporter gave sliding
+joints the default hold (fixed in v3). v1 (run `2026-11-11_run-001`) has no `checks/slide.usdc`.
+The folder is
+`C:\Users\Daniel Sweet\Desktop\MoonWalkers---Multimodal-Digital-Twin-Agent-Platform\data\machines\haas-tm1\runs\2026-11-11_run-003\`.
+Its `RUN.md` lists every stand-in and inaccuracy; `views/on_*_photo.png` show the parts on the fed
+photos.
+
+Every driven joint, turning or sliding, holds with a stiff drive (stiffness 100000, damping
+632.5; the spec's `hold_drive`), so the head should not sag under its weight (about 0.1 mm).
+The moving parts: the **head** (`z_axis`, up and down the column), the **saddle** (`y_axis`,
+front to back on the base), the **table** with its chip guard (`x_axis`, left to right on the
+saddle), the **spindle** nose under the head (`spindle_rotation`) and the **tool carousel** left
+of the head (`carousel_index`). Parts do not collide with each other
+(`self_collision` "off"): at X's operator-left end the table passes about 2 in into the left guard,
+which the generator placed too close (logged).
+
+1. **`twin.usdc`, level 1.** Open it and press Play. The machine stands on the ground, nothing
+   moves, nothing sags. Look it over against the photos: the left guard, the carousel left of the
+   head, the head with its conduit, the pendant on its arm and the right guard, left to right from
+   the front; the table near its operator-left end, its chip guard in front, the saddle with two
+   red handwheels under it.
+2. **`checks/slide.usdc`, level 2: each axis runs its cited travel.** Before Play, paste
+   `record_joints.py` from the run folder into Window > Script Editor and click **Run**. Press
+   Play and let it run about 12 s. All three start at their lower limits and slide at the cited
+   200 ipm (84.7 mm/s):
+   - `y_axis`, the saddle and table, front to back: -6 to +6 in (12 in, about 3.6 s);
+   - `x_axis`, the table, left to right: -4.6 to +25.4 in (30 in, about 9 s);
+   - `z_axis`, the head, down to the 4 in and up to the 20 in nose-to-table: -6 to +10 in (16 in,
+     about 4.8 s).
+
+   Each stops at its upper limit and stays there. Press Stop; the recorder writes
+   `recordings\slide_<date>_<time>.csv`.
+3. **`checks/spin.usdc`: the spindle and the carousel turn.** Run the recorder again on the newly
+   opened file, then Play: both turn at 30 °/s; the spindle's two drive keys and the carousel's
+   tab by pocket 1 show it.
+4. **Index the carousel by hand (level 2: one pocket is 36°).** Open `twin.usdc`, press Play, and
+   select `/haas_tm1/joints/carousel_index` in the Stage panel. In the Property panel, under the
+   angular drive, set **Target Position** to `36`: the carousel turns one pocket and holds; `72`
+   two pockets, `-36` back one. The tool holders land where their neighbours were.
+5. **The axes' lower ends (level 2).** `slide.usdc` starts each axis at its lower limit, before
+   the recorder's first row, so record them by target, **in `twin.usdc`, not `slide.usdc`**:
+   `slide.usdc`'s axes have speed drives with no stiffness, which ignore a Target Position (seen
+   on 2026-11-11). Open `twin.usdc`, run the recorder, press Play, then set each linear
+   **Target Position** (in metres) to its lower limit and wait until it stops:
+   `z_axis` `-0.1524`, `y_axis` `-0.1524`, `x_axis` `-0.1168`. Each slides at 84.7 mm/s and
+   holds there; at X's end the table passes into the left guard (logged). Shift+drag the head:
+   it holds.
+6. **Send Claude Code** the recordings' paths and what you saw. It runs
+   `uv run python -m moonwalkers.pipelines.b.score <run> --recording <csv> ...`, which measures
+   each joint's range against its limits (the scorecard's 1 mm target).
+
+## 12. Lab plan, Phase 5: Haas's programs run on the TM-1 (success level 3)
+Two programs from Haas's 2023 mill manual (decision 0035), as printed, on `haas/tm1@v3`:
+**O40001**, a straight cut (lines only, 38.2 s), and **O40006**, a contour with six arcs (46.8 s).
+Their folders are under
+`C:\Users\Daniel Sweet\Desktop\MoonWalkers---Multimodal-Digital-Twin-Agent-Platform\data\machines\haas-tm1\programs\`:
+`2026-11-16_haas-o40001-basic-program_v3\` and `2026-11-16_haas-o40006-cutter-comp_v3\`. Each
+`PROGRAM.md` lists every block with its start and end time and the tool tip's machine position,
+and every stand-in: a 3 in tool, a 2 in block of stock, the work offset, X home.
+
+**You type no targets in this check.** The runner moves every target along the plan on every
+physics step. A Target Position typed in the Property panel would be overwritten on the next
+step (and it works only after Play, and only in `twin.usdc`, as section 11 found).
+
+What `program.usdc` adds to the twin: a **yellow stand-in tool** under the spindle nose, a
+**grey see-through block** of stock on the table, and the **programmed path drawn on the table**,
+red where the program cuts, blue for rapids. They are pictures: no collision, no mass. The path
+moves with the table, so a tip that follows the program stays on the red line.
+
+Check **O40001 first**, then O40006, each in a fresh stage:
+1. **Open the file.** File > Open the folder's `program.usdc` (not the run's `twin.usdc`). The
+   machine opens in its photographed pose, the head up, the table near its operator-left end.
+2. **Start the runner.** Open the folder's `run_program.py` in a text editor, copy all of it,
+   paste it into Window > Script Editor and click **Run**. It prints five lines, one per joint,
+   such as `'haas-o40001-basic-program' on /haas_tm1/joints/x_axis: 157 points over 38.161 s
+   (linear)`, the spindle's ending `(angular, speed only)`, then the physics API and "press Play".
+3. **Start the recorder.** In a second Script Editor tab, paste the folder's `record_joints.py` and
+   click **Run**. It prints the articulation it will record.
+4. **Press Play** and watch; touch nothing. **O40001** should:
+   - 0-5.0 s, the zero return (POWER UP): the head rises 10 in to the top of Z, then the table
+     slides to X home (its operator-left end, where it passes about 2 in into the left guard, as
+     logged in Phase 4) and towards you to Y home;
+   - 5.0-9.0 s, rapid to the path's start: the table slides right and back, X and Y each at
+     84.7 mm/s, so one finishes before the other;
+   - 9.0 s, the spindle starts (1000 rpm); 9.0-13.5 s, the head comes down at the rapid until the
+     tip is 0.1 in over the block;
+   - 13.5-14.1 s, the tip feeds 0.2 in down into the block; 14.1-31.0 s, the slow cut: the tip
+     moves diagonally across the block along the red line at 20 in/min (8.5 mm/s);
+   - 31.0-35.7 s, the head rises to the top, and the spindle stops when it gets there (M05 acts
+     at its block's end); 35.7-38.2 s, the table comes towards you (Y home). The runner prints `finished at 38.161 s` once per joint.
+
+   **O40006** does the same start, then from 14.95 s feeds 1 in down and runs the contour round
+   the block at 50 in/min (21 mm/s), six rounded corners, until 39.1 s, then goes up and to Y
+   home by 46.8 s.
+5. **Let it run 2 s more, then press Stop.** The recorder writes
+   `recordings\program_<date>_<time>.csv` in the folder and prints its path.
+6. **Look for:** does the tip stay on the red line while cutting (zoom in at a corner of O40006)?
+   Does anything sag, jump or shake when an axis stops? Does the spindle turn only from 9.0 s
+   to 35.7 s (O40001)? Is the tool's tip at the block's top when the cut starts?
+7. **Send Claude Code** each recording's path and what you saw. It runs
+   `uv run python -m moonwalkers.control compare <recording.csv> <folder>\trajectory.json`: the
+   tip's largest distance from the plan and from the programmed path (in mm, whole program and
+   while cutting), when each block's move came within 0.1 mm of its end against the plan, each
+   axis's top speed from positions against the cited 84.7 mm/s, where the tip ended, and the
+   spindle's speed while cutting.
+
+**If nothing moves on Play:** as in section 7, set `API = "omni.physx"` near the top of the pasted
+runner and run it again.
+
+**Result (Daniel, 2026-11-16, Isaac Sim 6.2.0): level 3 for both programs.** "All looked really
+good, the spindle tip followed the path and every motion was clean"; O40006 "also looked great".
+The runner used `simulation_manager`, first physics step at t = 0.017 s, and the session log shows
+no errors. Measured from the recordings: the tip within 0.017 mm of the programmed path (0.014 mm
+while cutting, through O40006's six arcs); every block's move within 0.1 mm of its end
+0.00-0.01 s before its planned end; X, Y and Z at the cited 84.7 mm/s; the spindle at 1000 rpm
+while cutting. Z lags the plan by up to 1.84 mm while the head rises at the rapid, along the path
+(decision 0035, "Seen in Daniel's Isaac Sim check"). Three `omni.fabric.plugin` warnings appeared
+once, when the session's first program file opened ("Unsupported type encountered during VtValue
+extraction", "Attempting to set an invalid data source to array attribute", "attribute
+timeVaryingAttributes not found"), and not on later opens; nothing went wrong with them [their
+source is not confirmed]. The record is each folder's `PROGRAM.md`.
+
+## 13. Lab plan, Phase 6: the Haas VF-3, its axes and its trunnion (success levels 1 and 2)
+`haas/vf3@v1` (run `2026-11-16_run-001`) is the generated enclosure, made from two photos (the
+front, 133735, and the operator's right, 133812), with stand-ins for every moving part inside
+it. These are the saddle, the table with five slots, the head with its motor, and the spindle
+nose. The TR160 trunnion is also a stand-in: a base plate with two housings, the cradle that tilts
+on **A** and the platter that turns on **B**. The folder is
+`C:\Users\Daniel Sweet\Desktop\MoonWalkers---Multimodal-Digital-Twin-Agent-Platform\data\machines\haas-vf3\runs\2026-11-16_run-001\`.
+Its `RUN.md` lists every stand-in and inaccuracy; `views\on_front_photo.png` and
+`views\on_left_photo.png` show the twin over the fed photos.
+
+**What is new in this check: the enclosure is hidden in the check files.** The generator made the
+enclosure one closed shell; its doors' windows are not open. So `twin.usdc` shows only the
+outside, and every check file shows the twin with the enclosure (`frame`) hidden, so the moving
+parts show. This is new in Phase 6 (the spec's `hidden_in_checks`). The new file is
+`checks\inside.usdc`, the twin itself with the enclosure hidden, where you type targets. Hidden
+parts keep their physics.
+
+Every joint holds with the stiff drive (stiffness 100000, damping 632.5). Parts do not collide
+(`self_collision` "off"), so nothing stops a part passing through another. **Typed targets work
+only in `twin.usdc` and `inside.usdc`, and only after Play** (section 11): the check files' moving
+joints have speed drives, which ignore a Target Position. A typed target moves its part at the
+drive's own pace, not the cited rapid (Phase 4 saw up to 224 mm/s). Angles are in degrees,
+lengths in metres. The joints are under `/haas_vf3/joints/` in the Stage panel.
+
+1. **`twin.usdc`, level 1: the outside.** Open it and press Play. Nothing moves, nothing sags.
+   Look it over against the photos: the front doors and the pendant, as in 133735; the operator's
+   right side, as in 133812. The back and the operator's left are the generator's guess. Its
+   proportions are off against Haas's layout drawing: about 9% too wide and 19% too deep for its
+   height (logged). Press Stop.
+2. **`checks\inside.usdc`, level 1: the parts inside.** Open it and press Play. Nothing moves.
+   You see the parts that were behind the enclosure:
+   - the base and the column (grey, fixed);
+   - the saddle and the table, 48 x 18 in, 37 in off the floor;
+   - the head on the column's face, its motor on top, the spindle nose under it with two keys;
+   - on the table's middle, the trunnion along the table: two housings, the cradle between them
+     (level, as photographed in 133938), and the round platter with a tab at its rim.
+
+   Compare with 133927 and 133959. The nose is about 23 in over the table, read off 133927 within
+   about 2 in. Shift+drag the head and the cradle: both hold.
+3. **`checks\slide.usdc`, level 2: each axis runs its cited travel.** Open it. Before Play, paste
+   the run folder's `record_joints.py` into Window > Script Editor and click **Run**. Press Play
+   and let it run about 5 s. All three start at their lower limits and slide at the cited rapid,
+   1000 ipm (423.3 mm/s):
+   - `y_axis`, the saddle and table, front to back: -10 to +10 in (20 in, about 1.2 s);
+   - `x_axis`, the table, left to right: -20 to +20 in (40 in, about 2.4 s);
+   - `z_axis`, the head: -18.9 to +6.1 in (25 in, about 1.5 s). That is 4.1 to 29.1 in from
+     the nose to the table, the layout drawing's figures.
+
+   Each stops at its upper limit and stays there. The trunnion rides on the table and does not
+   turn. **The nose passes into the platter at Z's lower end** (it starts there): the 4.1 in is
+   to the table, and the trunnion stands 14 in on it. No collision is modelled, and a real
+   machine would crash. Press Stop; the recorder writes `recordings\slide_<date>_<time>.csv`.
+4. **`checks\spin.usdc`: the spindle, A and B turn.** Run the recorder again on the newly opened
+   file, then Play for about 8 s. All three turn at 30 °/s:
+   - the spindle (its two keys show it);
+   - the cradle on **A**, tilting about the table's long axis. It stops at +120° after 4 s and
+     stays there;
+   - the platter on **B**, which keeps turning, and which the tab shows. B rides on the cradle,
+     so it turns about the tilted axis.
+
+   Press Stop.
+5. **The ranges by target (level 2), in `checks\inside.usdc`.** Open it, run the recorder, press
+   Play. Select each joint and set its **Target Position** in the Property panel (Physics >
+   Drive). Wait until the part stops before you type the next:
+   - **`a_axis`:** `90`, then `120`, then `-120`, then `0`. At `90` the platter's face looks
+     towards you, the front. This is the joint's +A, not yet tied to Haas's +A (decision 0036
+     will settle that). At ±120 the cradle stops at its cited limit.
+   - **`b_axis`:** `90`, then `-90`, then `0`. The platter turns a quarter one way, half a turn
+     back, then a quarter to where it began. B has no limit, and a typed target takes the short
+     way round: `360` from `90` goes back to `0` (seen 2026-11-17, below).
+   - **The linear axes' lower ends, which `slide.usdc` passes before the recorder's first row:**
+     `y_axis` `-0.254`, `x_axis` `-0.508`, then `0` for each. Then `z_axis` `-0.48`, and back to
+     `0`: the nose passes into the platter from `-0.396` down (as in step 3).
+   - **The tilted platter, carried:** set `a_axis` to `90` and `x_axis` to `0.3`. The trunnion
+     rides with the table, and the platter stays tilted.
+
+   Shift+drag the cradle while A is at `90`: it holds. Press Stop.
+6. **Send Claude Code** the recordings' paths and what you saw. It runs
+   `uv run python -m moonwalkers.pipelines.b.score <run> --recording <csv> ...`, which measures
+   each joint's range against its limits.
+
+**Result (Daniel, 2026-11-17, Isaac Sim 6.2.0): levels 1 and 2.** Nothing moved in `twin.usdc` or
+`inside.usdc`, which "looks as you described". In `slide.usdc` "each axis started at one end and
+slid to the other very smoothly". `spin.usdc` "looked great". In `inside.usdc` every typed target
+was reached, and the trunnion "did indeed move ... while it remained tilted". Measured from the
+recordings (`score/SCORE.md`):
+- every limit of Y, X, Z and A reached within 0.01 mm or 0.01°;
+- the head holds within 0.019 mm;
+- the linear axes slid at the cited 423.3 mm/s in `slide.usdc`, and typed targets moved at
+  429-434 mm/s;
+- A and B moved at the TR160's 80 °/s.
+
+**One step went otherwise than written:** `b_axis` "moved for 90, then moved back for 360, then
+didn't move at all for value 0". In the recording, B went back from 90 to 0 for the target 360
+and stayed at 0: a typed target on a joint with no limit is taken a turn at a time, the short way
+(Isaac Sim's own explanation is not confirmed). The recorded position of such a joint wraps
+between -360° and +360°, as the spindle and B show in `spin.usdc`. Step 5 now types `-90` in
+place of `360`. The record is the run's `RUN.md`.
+
+## 14. Lab plan, Phase 6: programs on the VF-3, with its trunnion (success level 3)
+Two programs on `haas/vf3@v1` (decision 0036). Their folders are under
+`C:\Users\Daniel Sweet\Desktop\MoonWalkers---Multimodal-Digital-Twin-Agent-Platform\data\machines\haas-vf3\programs\`:
+- **`2026-11-17_haas-o40001-basic-program-vf3_v1\`:** Haas's O40001 as printed, as on the TM-1 in
+  section 12, with the stock on the trunnion's platter. A and B stay home. 25.7 s.
+- **`2026-11-17_moonwalkers-vf3-test-tilt-and-turn_v1\`:** a test program written by Claude Code
+  (not Haas's, not the lab's), which tilts and turns the part between four cuts. 51.2 s.
+
+Each `PROGRAM.md` lists every block with its times, the tool tip's machine X, Y, Z and A, B, and
+every stand-in.
+
+**You type no targets in this check.** The runner moves every target, A and B included, along
+the plan on every physics step, as in section 12. The enclosure is hidden in program folders
+(as in the checks of section 13), so the axes show.
+
+What `program.usdc` adds, as on the TM-1: a **yellow stand-in tool** under the spindle nose, a
+**grey see-through block** of stock, and the **programmed path**, red where it cuts and blue for
+rapids. Here the block and the path sit **on the platter** and tilt and turn with it. A tip that
+follows the program stays on the red lines.
+
+Check **O40001 first**, then the test, each in a fresh stage, with the steps of section 12:
+1. **Open the folder's `program.usdc`.**
+2. **Start the runner:** paste the folder's `run_program.py` into Window > Script Editor and
+   click **Run**. It prints one line per joint, six here: `x_axis`, `y_axis`, `z_axis`,
+   `a_axis`, `b_axis` and the spindle `(angular, speed only)`.
+3. **Start the recorder:** paste the folder's `record_joints.py` into a second tab and click
+   **Run**.
+4. **Press Play** and watch; touch nothing.
+
+   **O40001** should:
+   - 0-2.4 s: the zero return. The head rises 6 in, then the table slides to X home (its
+     operator-left end) and towards you to Y home;
+   - 2.4-5.4 s: the table brings the block under the spindle. The spindle starts (1000 rpm),
+     and the head comes down to 0.1 in over the block;
+   - 5.4-23.0 s: the cut, 0.2 in down, then diagonally across the block's top at 20 in/min
+     (8.5 mm/s) along the red line;
+   - to 25.7 s: the head rises to the top, the spindle stops, and the table comes towards you.
+
+   **The test** should:
+   - to 15.0 s: as O40001's start, then **cut 1**: 3 in straight along the block's top, at
+     20 in/min;
+   - 15.2-16.8 s: the tool lifts 0.15 in, and **the platter turns a quarter** on B, clockwise
+     seen from above [INFERENCE: +B's direction is a stand-in];
+   - 16.8-26.8 s: **cut 2**, the same line across cut 1: the red lines on the block cross;
+   - 27.2-37.1 s: **cut 3, an arc.** The tool stays still, 1 in from the platter's centre, and the
+     platter turns back a quarter under it at 9.55 °/s (F10. at Setting 79's 2 in). The tip
+     traces a red quarter circle;
+   - 37.1-38.3 s: the tool lifts to 1 in over the block, and **the cradle tilts 30°** on A. The
+     platter's face turns towards the back (the column) [INFERENCE: the stand-in direction of
+     +A, decision 0036];
+   - 38.3-48.6 s: **cut 4**, along the tilted top's centre line. The tip should stay on the red
+     line drawn on the tilted block;
+   - to 51.2 s: the head rises, the spindle stops, and A and B turn home together (the cradle
+     level, the platter as at the start).
+5. **Let it run 2 s more, then press Stop.** The recorder writes
+   `recordings\program_<date>_<time>.csv` in the folder.
+6. **Look for:**
+   - Does the tip stay on the red lines while cutting, on the tilted block too?
+   - Does the platter turn and the cradle tilt smoothly and stop where they should, without
+     shaking?
+   - Does anything sag while tilted? Do the block and the path stay on the platter?
+7. **Send Claude Code** each recording's path and what you saw. It runs `uv run python -m
+   moonwalkers.control compare <recording.csv> <folder>\trajectory.json`, which measures:
+   - the tip's distance from the plan and from the path (mm);
+   - A's and B's gaps from the plan (degrees);
+   - when each block arrived (the tip within 0.1 mm, A and B within 0.05°);
+   - each axis's top speed;
+   - the spindle's speed.
+
+**If nothing moves on Play:** set `API = "omni.physx"` near the top of the pasted runner and run
+it again, as in section 7.
+
+**Result (Daniel, 2026-11-17, Isaac Sim 6.2.0): level 3 for both programs.** "Both looked great
+and the two direction guesses at least seem accurate to what would be expected." The runner used
+`simulation_manager` with six joints, first physics step at t = 0.017 s, and the session log
+(`kit_20261117_011912.log`) shows no errors. Measured from the recordings:
+- the tip within 0.021 mm of the programmed path (O40001) and 0.019 mm (the test, through the arc
+  and the tilted cut);
+- A and B within 0.004° of the plan;
+- every block's move (the tip within 0.1 mm, A and B within 0.05°) within 0.02 s of its planned
+  end;
+- X, Y and Z at the cited 423.3 mm/s and B at the TR160's 80 °/s. A's 30° tilt peaks at 69 °/s at
+  the stand-in acceleration and never reaches 80;
+- the spindle at 1000 rpm while cutting.
+
+Z lags the plan by up to 1.5 mm while the head rises at the rapid, along the path, as on the TM-1.
+Besides the warnings listed below, the log shows the three `omni.fabric.plugin` warnings of
+section 12 once, when the first program file opened, and "Unable to deregister callback" twice,
+when the second program's runner and recorder replaced the first's (they print "stopped the
+earlier runner").
+
+## 15. Lab plan, Phase 7: the L20 hand's 21 joints on the arm (success levels 1 and 2)
+`igus/rebel6dof02@v5` (run `2026-11-17_run-002`) is the arm with the hand as labelled stand-ins on
+LinkerBot's right L20 model's frames (decision 0037): the palm and 21 links, 16 driven joints and
+5 followers (each finger's `joint3` follows its `joint2`, `thumb_joint4` its `thumb_joint3`), in
+one articulation of 27 moving joints. The hand's parts pass through each other; they collide with
+the arm. The folder is
+`C:\Users\Daniel Sweet\Desktop\MoonWalkers---Multimodal-Digital-Twin-Agent-Platform\data\machines\igus-rebel6dof02\runs\2026-11-17_run-002\`.
+
+1. **Record first:** open `twin.usdc`, paste the run's `record_joints.py` into the Script Editor
+   and click **Run**, then press **Play**. Nothing should move.
+2. **Drag the thumb** (Shift + drag): it moves a little and springs back.
+3. **Type targets** (select a joint under `joints`, Property panel, Drive > Angular > Target
+   Position): each joint's ends, in the twin's degrees (the cited limits less the photographed
+   pose), are in section 16's `PROGRAM.md`, "The slots and their joints" (for example
+   `index_joint2` 0 to 61.88, `thumb_joint3` 0 to 73.91). Watch the followers curl with their
+   leaders.
+4. **`checks\spin.usdc`, then `checks\all_motions.usdc`**, each with the recorder: the arm swings
+   and the hand closes; where the arm points the hand at its base the fingers stop against it.
+5. **Send Claude Code** the recordings' paths and what you saw.
+
+**Result (Daniel, 2026-11-17, Isaac Sim 6.2.0): level 2.** v4 (run `2026-11-17_run-001`) blew up
+(positions to 1e36, then NaN) at a leader's range end, a thumb drag and in spin: a follower's
+limits met its coupling's reach and it had its own speed cap. Fixed in the exporter (decision
+0037) and rebuilt as v5. v5: the thumb "sprung back into place"; every typed joint reached its
+cited ends within 0.15°, the followers within 0.04°; spin and all_motions "all looked natural",
+no NaN. The hand's size, proportions and pose match the photos (his check of v4). The record is
+the run's `RUN.md`.
+
+## 16. Lab plan, Phase 7: LinkerBot SDK calls close and open the hand (success level 3)
+The program is a labelled test program of LinkerBot's SDK calls (decision 0038), not the lab's:
+`set_speed` 100 for every finger, `finger_move` to the SDK GUI's preset "open", 3 s, its "fist",
+5 s, "open", 5 s (13 s in all). Each value (0-255) is turned into a joint angle by the SDK's own
+table (`mapping.py`). It runs on `igus/rebel6dof02@v5`. The folder is
+`C:\Users\Daniel Sweet\Desktop\MoonWalkers---Multimodal-Digital-Twin-Agent-Platform\data\machines\igus-rebel6dof02\programs\2026-11-17_linkerhand-l20-test-grasp_v5\`.
+Its `PROGRAM.md` lists each slot's joint, the calls and the plan; `sdk_calls.py` is the same
+calls as a script using the SDK would make them (to read, not to run here).
+
+1. **Open the file.** File > Open that folder's `program.usdc`. The twin opens in its
+   photographed pose.
+2. **Start the runner.** Paste the whole of `run_program.py` into Window > Script Editor and click
+   **Run**. It prints 16 lines, one per driven joint; the 5 followers have none, since their
+   mimic coupling moves them.
+3. **Start the recorder** in a second Script Editor tab (`record_joints.py`).
+4. **Press Play.** By 0.7 s the fingers spread slightly and the thumb turns out a little; from
+   3 s the hand closes into a fist with the thumb across, done by about 7 s; it holds the fist
+   until 8 s and is open again by about 12 s. The arm stays still. The thumb passes through the
+   fingers (decision 0037).
+5. **Optional: no script.** In a new Isaac Sim session, open `program_native.usdc`, start only the
+   recorder, and press Play. It should make the same moves, trailing slightly.
+6. **Send Claude Code** the recordings and what you saw. It runs
+   `uv run python -m moonwalkers.control compare <recording.csv> <folder>\trajectory.json`: each
+   joint's distance from the plan, followers included, and when calls 2, 4 and 6 arrived.
+
+**Result (Daniel, 2026-11-17): level 3.** Two runs of `program.usdc` and one of
+`program_native.usdc`, "all was as you described" and "all looked great too": open, fist and open
+arrived within 0.5° at 0.70, 7.02 and 12.02 s (planned 0.71, 7.02, 12.02); every joint within
+0.86° of the plan. Seen and logged: "the thumb passes through the fingers too" (the hand's parts
+are one `collide_apart` group; the maker's meshes at the fist preset overlap too, decision 0037).
+The record is the folder's `PROGRAM.md`.
+
 ## Warnings you can ignore
 The first check (2026-10-17, Isaac Sim 6.2.0) showed no errors. It showed these warnings, which are
 not about the twin files:

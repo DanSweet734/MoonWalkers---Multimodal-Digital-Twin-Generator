@@ -13,7 +13,15 @@ import pytest
 import trimesh
 from pydantic import ValidationError
 
-from moonwalkers.contracts.pipeline_result import Citation, Fact, Joint, MachineIdentity, Source
+from moonwalkers.contracts.pipeline_result import (
+    Citation,
+    Fact,
+    Joint,
+    JointMode,
+    MachineIdentity,
+    Source,
+)
+from moonwalkers.control import ProgramFile, packaged_programs
 from moonwalkers.orchestrator import JobRequest
 from moonwalkers.pipelines.b import build
 from moonwalkers.pipelines.b.mesh_tools import load_mesh
@@ -178,6 +186,17 @@ def test_a_spec_with_parts_is_read_as_several_parts(tmp_path: Path, write_spec) 
         (lambda s: s["joints"][0].update(child=REMOVED_TABLE), "not a twin part"),
         (lambda s: s["joints"].append(dict(s["joints"][0])), "duplicate joint ids"),
         (lambda s: s["joints"][0].update(axis=[0, 0, 0]), "no axis"),
+        (lambda s: s.update(hidden_in_checks=[REMOVED_TABLE]), "hidden_in_checks names"),
+        (
+            lambda s: s.update(collide_apart=[{"parts": ["quill", "table"], "why": "t"}]),
+            "needs self_collision 'on'",
+        ),
+        (
+            lambda s: s.update(
+                self_collision="on", collide_apart=[{"parts": ["quill", REMOVED_TABLE], "why": "t"}]
+            ),
+            "collide_apart names",
+        ),
         (
             lambda s: s["parts"][-1].update(patches=[{"near": [0, 0, 0], "note": "t"}]),
             "only a cut part",
@@ -294,6 +313,33 @@ def test_a_cut_part_is_patched_where_a_removed_part_met_it(tmp_path: Path) -> No
     assert "where the lid was" in patched[0].message
 
 
+def test_a_cut_part_can_drop_its_loose_pieces(tmp_path: Path) -> None:
+    """A box with a loose strand and a loose bit, as the arm's generated links have."""
+    body = trimesh.creation.box(extents=(1.0, 1.0, 1.0)).subdivide().subdivide()
+    strand = trimesh.creation.box(extents=(0.05, 0.05, 0.8))
+    strand.apply_translation((0.7, 0.0, 0.0))
+    bit = trimesh.creation.icosphere(subdivisions=1, radius=0.03)
+    bit.apply_translation((0.0, 0.0, 1.0))
+    mesh_path = tmp_path / "mesh.glb"
+    trimesh.util.concatenate([body, strand, bit]).export(mesh_path)
+    spec = {"up": "+z", "front": "+x", "origin_xy": [0.0, 0.0],
+            "scale": {"fact": "overall_height", "how": "the mesh's height"},
+            "fixed_part": "frame", "cuts": [],
+            "parts": [{"part_id": "frame", "name": "frame", "kind": "cut", "note": "the body",
+                       "loose_pieces": "remove"}],
+            "joints": [], "decided_by": "test", "method": "test"}  # fmt: skip
+    model = assemble_parts(mesh_path, PartsSpec.model_validate(spec), 1.0, tmp_path / "out")
+    (frame,) = model.parts
+    assert frame.faces == len(body.faces)
+    assert model.removed_faces == {"frame (loose pieces)": len(strand.faces) + len(bit.faces)}
+    issues = parts_issues(PartsSpec.model_validate(spec), model)
+    (issue,) = [i for i in issues if i.message.startswith("Its loose")]
+    assert issue.message.startswith("Its loose pieces are cut out of the twin (92 faces of")
+    spec["parts"][0] |= {"kind": "removed", "name": "x"}
+    with pytest.raises(ValidationError, match="only a cut part has loose pieces"):
+        PartsSpec.model_validate(spec)
+
+
 # ------------------------------------------------------------------------------ the pipeline
 def test_the_result_has_every_part_joint_and_stand_in_cited(
     photo_run, spec_run, drill_press_generator, clock
@@ -367,6 +413,104 @@ def test_a_build_writes_a_check_file_per_behaviour_and_the_views(
     assert "`checks/unlocked.usdc`" in notes and "record_joints.py" in notes
 
 
+def drive_gains(path: Path, joint_id: str) -> tuple[float, float]:
+    from pxr import Usd, UsdPhysics
+
+    stage = Usd.Stage.Open(str(path))
+    prim = next(p for p in stage.Traverse() if p.GetName() == joint_id)
+    drive = UsdPhysics.DriveAPI(prim, "angular")
+    return drive.GetStiffnessAttr().Get(), drive.GetDampingAttr().Get()
+
+
+def filtered_pairs(path: Path) -> int:
+    from pxr import Usd, UsdPhysics
+
+    stage = Usd.Stage.Open(str(path))
+    return sum(p.HasAPI(UsdPhysics.FilteredPairsAPI) for p in stage.Traverse())
+
+
+def test_a_specs_hold_drive_and_self_collision_check_reach_the_twin_and_its_checks(
+    photo_run, spec_run, drill_press_generator, kb
+) -> None:
+    run_dir = photo_run.run_dir
+    hold = {"stiffness": 10000.0, "damping": 200.0, "why": "test"}
+    spec_run(hold_drive=hold, self_collision="check")
+    request = JobRequest(job_id="job-1", sources=[photo_run.photo])
+    (run_dir / "request.json").write_text(request.model_dump_json(), encoding="utf-8")
+    program = ProgramFile.load(packaged_programs()["ha5c-manual-example-3"])
+    reference = reference_facts()
+    reference = reference.model_copy(
+        update={"sources": [*reference.sources, *program.sources], "control": [program.behavior]}
+    )
+    outcome = build.build_run(
+        run_dir, photo_run.data_dir, run_dir / "request.json", reference, None,
+        drill_press_generator, kb,
+    )  # fmt: skip
+    checks = {p.name: p for p in outcome.check_files}
+    assert drive_gains(outcome.twin_file, "spindle_rotation") == (10000.0, 200.0)
+    # a program folder holds and collides as the twin does (decision 0033)
+    program_usd = run_dir / "programs" / "index-program" / "program.usdc"
+    assert drive_gains(program_usd, "spindle_rotation") == (10000.0, 200.0)
+    assert filtered_pairs(program_usd) == filtered_pairs(outcome.twin_file)
+    assert drive_gains(checks["unlocked.usdc"], "spindle_rotation") == (10000.0, 200.0)
+    assert drive_gains(checks["spin.usdc"], "spindle_rotation") == (0.0, 20.0)  # its own drive
+    # "check": the twin keeps decision 0017's filter; one more file lets unjoined parts collide
+    assert filtered_pairs(outcome.twin_file) > 0
+    assert filtered_pairs(checks["self_collision.usdc"]) == 0
+    assert drive_gains(checks["self_collision.usdc"], "spindle_rotation") == (0.0, 20.0)
+    assert "`checks/self_collision.usdc`" in (run_dir / "RUN.md").read_text(encoding="utf-8")
+
+
+def visible(path: Path, part_id: str) -> bool:
+    from pxr import Usd, UsdGeom
+
+    stage = Usd.Stage.Open(str(path))
+    prim = next(p for p in stage.Traverse() if p.GetName() == part_id)
+    return UsdGeom.Imageable(prim).ComputeVisibility() != UsdGeom.Tokens.invisible
+
+
+def test_parts_hidden_in_checks_show_in_the_twin_and_hide_in_its_checks_and_programs(
+    photo_run, spec_run, drill_press_generator, kb
+) -> None:
+    """An enclosed mill's guards hide what moves (lab's machines plan, Phase 6)."""
+    run_dir = photo_run.run_dir
+    spec_run(hidden_in_checks=["frame"])
+    request = JobRequest(job_id="job-1", sources=[photo_run.photo])
+    (run_dir / "request.json").write_text(request.model_dump_json(), encoding="utf-8")
+    program = ProgramFile.load(packaged_programs()["ha5c-manual-example-3"])
+    reference = reference_facts()
+    reference = reference.model_copy(
+        update={"sources": [*reference.sources, *program.sources], "control": [program.behavior]}
+    )
+    outcome = build.build_run(
+        run_dir, photo_run.data_dir, run_dir / "request.json", reference, None,
+        drill_press_generator, kb,
+    )  # fmt: skip
+    assert visible(outcome.twin_file, "frame")
+    assert "inside.usdc" in {p.name for p in outcome.check_files}
+    for path in outcome.check_files:
+        assert not visible(path, "frame"), path.name
+        assert visible(path, "quill"), path.name
+        assert [i for i in validate_file(path) if i.severity == "error"] == []
+    assert not visible(run_dir / "programs" / "index-program" / "program.usdc", "frame")
+    assert "`checks/inside.usdc`" in (run_dir / "RUN.md").read_text(encoding="utf-8")
+
+
+def test_without_a_hold_drive_the_exporters_default_holds(photo_run, spec_run) -> None:
+    spec_run()
+    assert build.hold_drive(photo_run.run_dir) == build.DriveSettings.hold(0.0)
+    assert build.self_collision(photo_run.run_dir) == "off"
+    assert build.hidden_in_checks(photo_run.run_dir) == []
+    assert build.twin_collisions(photo_run.run_dir) is False
+
+
+def test_collide_apart_groups_reach_the_twins_collisions(photo_run, spec_run) -> None:
+    spec_run(self_collision="on")
+    assert build.twin_collisions(photo_run.run_dir) is True
+    spec_run(self_collision="on", collide_apart=[{"parts": ["quill", "table"], "why": "t"}])
+    assert build.twin_collisions(photo_run.run_dir) == build.Collisions((("quill", "table"),))
+
+
 def test_check_files_follow_the_joints_behaviour() -> None:
     _, result = dp.build_test_drill_press(NOW)
     checks = {c.name: c for c in build.check_files([result])}
@@ -386,6 +530,25 @@ def test_check_files_follow_the_joints_behaviour() -> None:
     assert positions["table_height"] == pytest.approx(dp.TABLE_TRAVEL / 2)
     assert positions["table_tilt"] == pytest.approx(math.radians(30))
     assert set(checks["spin.usdc"].settings) == {"spindle_rotation"}
+
+
+def test_a_driven_slide_runs_its_whole_travel_at_its_top_speed() -> None:
+    _, result = dp.build_test_drill_press(NOW)
+    driven = JointMode(kind="driven", citations=[Citation(source_id=dp.SYNTHETIC, locator="t")])
+    joints = [
+        j.model_copy(update={"mode": driven, "max_velocity": 0.08})
+        if j.joint_id == "table_height"
+        else j
+        for j in result.joints
+    ]
+    checks = {c.name: c for c in build.check_files([result.model_copy(update={"joints": joints})])}
+    slide = checks["slide.usdc"]
+    height = next(j for j in joints if j.joint_id == "table_height")
+    assert slide.starts == {"table_height": pytest.approx(height.lower_limit)}
+    drive = slide.settings["table_height"].drive
+    assert drive.mode == "velocity" and drive.target == pytest.approx(0.08)
+    assert drive.stiffness == 0.0 and drive.damping == build.SLIDE_DAMPING
+    assert "slide.usdc" not in {c.name for c in build.check_files([result])}  # none driven
 
 
 def test_a_twin_without_behaviour_keeps_the_pocs_two_checks(example_result) -> None:
