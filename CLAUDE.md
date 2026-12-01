@@ -6,21 +6,24 @@ catalogs) into **functional digital twins** exported as OpenUSD (`.usd`) for NVI
 "Functional" = moving parts (joints) **and** control logic, confirmed by our advisors (Dr. Bingbing Li,
 Dr. Thomas Lu). Full background: `docs/research/project-context.md` (read sections as needed, don't load it all).
 
-## Current phase: the video plan, Phase 3 done, with its PR for review (2026-11-30)
-**Start here:** `docs/video-plan.md`, Phase 3's "Video frames as photos (2026-11-30)" and its
-"For the next phase"; Daniel chooses Phase 4 (a, b or c) at this review. Merge only on his word.
-**Phase 3** (branch `feat/video-phase-3-video-frames`; decision 0042 accepted by Daniel
-2026-11-30, with its update: the agent asks the person to review its frame picks):
-`moonwalkers.video` (ffmpeg on the PATH or `MOONWALKERS_FFMPEG`), the MCP tools
-`preview_video_frames` and `add_video_frame` (30 tools), videos in `add_input` and the
-dashboard's upload, frames filed under `inputs/frames/<clip>/` citing the video and time, the
-scorer's `--photos <run>`. **`haas/tm1@v8`** (run `2026-11-30_run-003`,
-`part_cutting/2026-11-30_spec/compose_v8.py`): four corner frames of the 2026-11-19 circles,
-Daniel's touched-up cut-outs, stand-ins for the side guards and pendant; **levels 1-3 met**
-(Daniel's check, 2026-11-30; tip 0.014 mm); IoU on v3's photos 0.745, 0.804, 0.793. Its
-carousel cut took the generated shield v6 and v7 kept: for v9. `haas/tm1@v7` (run-002) is the
-first try (sides open, guard floating, no pendant). Both need review. Restart Isaac Sim before
-a program check (the runner's stale callback id, not fixed).
+## Current phase: the video plan, Phase 4 (b) - SAM 2 tracking across frames (starting 2026-11-30)
+**Start here:** `docs/video-plan.md`, Phase 4 and its "Hand-off (2026-11-30, from the Phase 3
+chat)", on branch `feat/video-phase-4-sam2-tracking`; decision 0043 is Phase 4's to write. SAM 2
+is an install: read its versions and sizes, then ask Daniel. Stop for review with a PR; merge
+only on Daniel's word.
+**Phase 3 is done** (PR #42 merged on Daniel's word, 2026-11-30; decision 0042 accepted, with
+its update: the agent asks the person to review its frame picks): `moonwalkers.video` (ffmpeg on
+the PATH or `MOONWALKERS_FFMPEG`), the MCP tools `preview_video_frames` and `add_video_frame`
+(30 tools), videos in `add_input` and the dashboard's upload, frames filed under
+`inputs/frames/<clip>/` citing the video and time, the scorer's `--photos <run>`.
+**`haas/tm1@v7`** (run `2026-11-30_run-002`): the first twin from video frames, levels 1-3 met
+(sides open, a floating guard, no pendant); **approved by Daniel** ("First success of video
+input."), so requests reuse it. **`haas/tm1@v8`** (run `2026-11-30_run-003`, `compose_v8.py`):
+his touched-up cut-outs, stand-ins for the side guards and pendant, levels 1-3 met (tip
+0.014 mm), IoU on v3's photos 0.745, 0.804, 0.793; **rejected** ("Not bad but missing the
+carousel shielding": its carousel cut took the generated drum). The shield waits for the next
+TM-1 build (Daniel). Restart Isaac Sim before a program check (the runner's stale callback id,
+not fixed).
 **Phase 2 is done** (PR #41 merged on Daniel's word, 2026-11-26): a fresh agent session built
 `haas/tm1@v5` (run `2026-11-25_run-001`, transcript `baa5b454`) from the same eight-photo job as
 v4 in 54.4 min, 100 MCP calls to 22 tools, no held-back file opened before `submit_twin`; quotes

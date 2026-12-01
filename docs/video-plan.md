@@ -741,6 +741,71 @@ For Daniel to choose at Phase 3's review, from what it shows:
   (the `sam2` code and a checkpoint, Apache-2.0); its size and versions are read before asking.
 - **(c) The VF-3's next version** from the plate (TR160 as read, the Classic control), with the
   new photos for its back.
+- **Daniel chose (b)** at Phase 3's review (2026-11-30): "let's start with b, see if we can do
+  the tracking across frames".
+
+### Hand-off (2026-11-30, from the Phase 3 chat)
+- **Start** on branch `feat/video-phase-4-sam2-tracking`, cut from `main` at `9e3edb3` (PR #42
+  merged on Daniel's word, 2026-11-30). Its first commit is this hand-off. `feat/video-phase-3-video-frames`
+  is kept (no word to delete it). Stop for review with a pull request; merge only on Daniel's
+  word. The next free decision number is **0043**.
+- **Read first:** CLAUDE.md's "Current phase"; this hand-off; Phase 3's record above ("Video
+  frames as photos"); [decision 0042](decisions/0042-a-video-as-a-source-of-photos.md) (how a
+  frame becomes a photo; the update on reviewing picks); decisions 0029 and 0041 (cut-outs: the
+  methods `sam`, `crop`, `mask`, `auto` and the edits); the research note
+  [2026-11-18-video-input-options.md](research/2026-11-18-video-input-options.md), route B and
+  its updates; `docs/setup/generators.md` (where SAM 1 runs now).
+
+#### Daniel's answers at Phase 3's review (2026-11-30)
+- **PR #42 merged.**
+- **Reviews in the dashboard** (`data/kb/reviews/haas/tm1/`): `haas/tm1@v7` **approved** ("First
+  success of video input."); `haas/tm1@v8` **rejected** ("Not bad but missing the carousel
+  shielding"). A request for the TM-1 now reuses **v7**, the newest approved (v5 before it).
+- **The carousel's shield waits for the next TM-1 build** (Daniel): not this phase's job. When the
+  TM-1 is next built, keep the generated drum (a narrower `carousel_tools` cut) or add a fixed
+  stand-in drum; v8's `RUN.md` says why its cut took the drum.
+
+#### What exists for route B
+- **SAM in the platform is SAM 1:** the quantised `sam_vit_b_01ec64` through rembg 2.0.68, run in
+  the generator's environment (`C:\mw-gen`, `MOONWALKERS_GEN_ROOT`) by `... pipelines.b cutouts`
+  and `preview_cutouts`, one photo at a time (decision 0029). Nothing tracks across frames.
+- **SAM 2 is not installed.** It is an install (code and a checkpoint; Apache-2.0 by the research
+  note's sources): read its current versions, sizes, Python and torch needs, and Windows support
+  from its own pages first, then ask Daniel (rule 3). Decide where it runs [INFERENCE: the
+  generator's environment already has torch; the backend has none, and a cut-out is already a
+  subprocess there].
+- **The frames:** `moonwalkers.video` decodes any frame by its pts (`ffmpeg.py`), and a run's scan
+  of every frame is in `<run>/frames/` once `preview_video_frames` has run. The TM-1's two
+  circles are in `data/machines/haas-tm1/inputs/videos/` (`20261119_133809.mp4`, 27.7 s, 1661
+  frames; `20261119_133841.mp4`, 30.1 s), portrait 4K about 60 fps.
+- **A reference to measure against:** Daniel's touched-up cut-outs of v8's three fed frames
+  (13.053 s, 6.788 s and 26.049 s of `133809`) are the `cutout` entries in
+  `data/machines/haas-tm1/runs/2026-11-30_run-003/request.json` (SAM boxes and points plus his
+  edits). `... pipelines.b cutouts <run> --compare <masks>` prints IoU against masks (decision
+  0041). A tracked mask on those three frames, from one click on one frame, scored against his,
+  is a direct measure of route B [INFERENCE].
+- **How a tracked mask could enter a run** [INFERENCE, for decision 0043]: as a `mask` cut-out
+  (a PNG in the data folder, white on the machine), which every tool already reads; or a new
+  method that names the video, the clicked frame and the click.
+
+#### Pitfalls from the Phase 3 chat
+- **Close frames:** many frames of the circles do not hold the whole machine (Daniel); the portrait
+  frames cut the table's ends, and the pendant leaves the front-left frame. Tracking will not
+  bring back what is outside the frame.
+- **The overlay cameras are orthographic** (`photo_marks.Camera`): they could not place the pendant
+  from the close frames (Phase 2's gap 4).
+- **`trimesh.split` fails here** ("no graph engines available"); `mesh_segments.pieces` works. A
+  spec's cut list is `spec["cuts"]`.
+- **`loose_pieces` unset kept v7's floating guard pieces;** set it, or cut them, on a rebuild.
+- **Isaac Sim:** restart before a program check (the runner's stale callback id, not fixed).
+- **ffmpeg's `drawtext` crashes** without a font file; the contact sheet draws its own digits.
+
+#### Beside this phase
+- **The advisors' page of the plan** is due this week, for the meeting of 2026-12-03 [INFERENCE:
+  the next Thursday] (Daniel, 2026-11-25).
+- **The lab's iRC program** may come this week (its own small pull request).
+- **Automatic frame picking** (Phase 3's "For the next phase") is not chosen yet; the agent picks
+  and the person reviews until then.
 
 ## Beside the phases
 - **The lab's iRC program** (expected the week of 2026-11-30): run on `igus/rebel6dof02@v5`, as the
