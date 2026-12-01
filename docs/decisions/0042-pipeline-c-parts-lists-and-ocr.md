@@ -69,6 +69,33 @@ T33901/T33902 manual (`data/machines/grizzly-t33901/inputs/documents/`, 56 PDF p
   model because it is local, installs nothing, and each point can be checked on the page. On
   the T33901 manual: 151 of 151 on p. 48, 152 of 152 on p. 51, checked by eye on p. 48 (worklog
   2026-11-17). It is a point on the drawing, not a size or a place on the real machine.
+- **Sub-assemblies (0.5.0, 2026-11-30):** each dashed box around two or more callouts is a fact
+  of its own, `assembly_70` = "70-1, 70-2, ...", citing the box and its dashed line to the
+  parent's callout. On the T33901 manual: 4 of 4 on p. 48 and on p. 51, all with their parent
+  (worklog 2026-11-30). The solid lines through parts that stack on one axis were tried and not
+  built: which parts each one runs through could not be read reliably.
+- **The wiring diagram (0.6.0, 2026-11-30):** a page titled "Wiring Diagram" (or "Electrical
+  Diagram", "Schematic") is read as a schematic: each labelled component is a fact,
+  `electrical_on_off_switch` = "ON/OFF Switch: DKLD AN17, 20A 125V", citing its label. On the
+  T33901 manual: 10 of 10 components on PDF p. 46 (worklog 2026-11-30). The wires between them
+  are not read yet, so Pipeline C gives no circuit.
+- **A scanned exploded view (0.7.0, 2026-11-30):** when the text layer has no exploded view,
+  the scans whose OCR'd text holds half the references are read again by EasyOCR for their
+  words' positions, with settings measured on p. 48 (141 of 151 right, none wrong). Callouts
+  so found say "(OCR)" in their citation. On a test copy of the manual whose drawing is a
+  picture: 138 of 151 found, the rest reported (worklog 2026-11-30). A scan's leaders and dashed
+  boxes are not read.
+- **Machine layout drawings (0.8.0, 2026-11-30):** a layout drawing (input type 5) is, in this
+  project, a manufacturer's dimensioned drawing of the machine (the HA5C's, Haas's TM-1 and
+  VF-3 "Machine Layout Drawing"). Each dimension printed with a name becomes a fact in metres
+  (SI, as the contract asks), from its millimetres, `dimension_x_axis_travel` = 1.016 m, with
+  "40in / 1016mm" as printed; a pair whose millimetres disagree with its inches is a warning
+  and no fact. Dimensions with no name are not read, their meaning being in the drawing's lines.
+  VF-3: 34 named of 136; TM-1: 11 of 82; HA5C: 1 of 19 (worklog 2026-11-30).
+- **The machine a layout drawing is of (0.9.0, 2026-11-30):** with no parts list, the identity
+  comes from the layout drawing: the model from its title, or the model code printed on most of
+  its pages; the maker from a copyright line, if any (confidence 0.9 with one, 0.7 without).
+  HA5C: Haas Automation, Inc., HA5C; VF-3/SS and TM-1/TM-1P: model only.
 - Self-checks, each an issue for the reviewer:
   - pages with almost no text (one warning per file, listing them);
   - printed part numbers against rows read, per parts-list page (a warning if they differ);
