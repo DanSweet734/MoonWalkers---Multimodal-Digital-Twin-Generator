@@ -743,6 +743,10 @@ For Daniel to choose at Phase 3's review, from what it shows:
   new photos for its back.
 - **Daniel chose (b)** at Phase 3's review (2026-11-30): "let's start with b, see if we can do
   the tracking across frames".
+- [x] Decision 0043 proposed before any code, accepted; SAM 2's weights installed on Daniel's word
+- [x] The job, the command, the MCP tool; tests; docs (tool guide, procedure, generators setup)
+- [x] Measured against Daniel's v8 cut-outs ("SAM 2 tracking across a video", below)
+- [ ] Pull request; stop
 
 ### Hand-off (2026-11-30, from the Phase 3 chat)
 - **Start** on branch `feat/video-phase-4-sam2-tracking`, cut from `main` at `9e3edb3` (PR #42
@@ -807,6 +811,45 @@ For Daniel to choose at Phase 3's review, from what it shows:
 - **Automatic frame picking** (Phase 3's "For the next phase") is not chosen yet; the agent picks
   and the person reviews until then.
 
+### SAM 2 tracking across a video (2026-11-30)
+The record: [decision 0043](decisions/0043-tracking-the-machine-across-a-videos-frames.md)
+(accepted by Daniel before any code: "Take all recommendations"; its "As built" and "Measured"),
+the research note's second update of 2026-11-30, [worklog 2026-11-30](worklog/2026-11-30.md),
+`docs/setup/generators.md` ("SAM 2 for tracking across a video").
+- **Installed, on Daniel's word ("Large, 898 MB"):** SAM 2.1 large's weights only. The
+  generator's environment already had transformers 4.57.1 with SAM 2's video model; no package
+  added.
+- **Built:** the track job in the generator's environment (ffmpeg's frames streamed forward,
+  then backward, with only what the model reads again kept on the GPU), `... pipelines.b track`,
+  and the MCP tool `track_video_frames` (31 tools), whose `use_for_photos` gives photos their
+  tracked mask as a `mask` cut-out. A whole 27.7 s 4K circle tracks in about 90 s with at most
+  0.81 GB of GPU memory.
+- **The measure** (IoU against Daniel's touched-up cut-outs of v8's three frames, 6.788 s,
+  13.053 s and 26.049 s of `133809`):
+
+  | Prompt | The other two frames | The prompted frame |
+  |---|---|---|
+  | Daniel's mask on one frame (3 tracks) | 0.877-0.953, mean 0.926 | 0.997-0.998 |
+  | v8's SAM box and points on one frame (3 tracks) | 0.281-0.949, mean 0.740 | 0.529-0.861 |
+  | the same box on the back left only | 0.881, 0.919 | 0.861 |
+  | SAM 1 with v8's boxes, no edits (the baseline, per frame) | | 0.532, 0.541, 0.825 |
+
+  One finished cut-out serves the clip's other views about as well as a second careful drawing
+  would [INFERENCE: Daniel's drawing against v3's masks, 0.873-0.933, decision 0041]. A box on
+  the view clearest of the room carries further than a box on each view. The tracked mask kept
+  the CAUTION panel where the clip looks past it (0.5-4.5 s), which no prompted frame showed.
+- **No twin built** (the hand-off: the carousel's shield waits for the next TM-1 build). That
+  build can take its frames' cut-outs from one drawn frame and a track.
+
+**For the next phase:**
+- **Picking frames automatically** (0043's 6(c), not built): `frames.json` already gives every
+  frame's share covered and the edges the mask reaches, the first two of Phase 3's proposed
+  criteria [INFERENCE].
+- **The next TM-1 build** (v9): the carousel's shield, and its cut-outs from one drawn frame
+  tracked to the others.
+- **Still open:** the runner's stale callback id; the hold check; the orthographic overlay
+  cameras (Phase 3's list).
+
 ## Beside the phases
 - **The lab's iRC program** (expected the week of 2026-11-30): run on `igus/rebel6dof02@v5`, as the
   lab plan's Phase 3 ran the labelled test. Decision 0033 ("as is until we know if we get the
@@ -833,7 +876,8 @@ Numbered when written: 0039 is written and 0040 is taken (PR labels), so 0041 is
 |---|---|
 | The scorecard: [0039](decisions/0039-the-scorecard.md), accepted by the advisors | 0 |
 | Drawing and correcting a cut-out (amends 0029) | 1 |
-| A video as a source of photos (amends 0022) | 3 |
+| A video as a source of photos (amends 0022): [0042](decisions/0042-a-video-as-a-source-of-photos.md), accepted | 3 |
+| Tracking the machine across a video's frames (amends 0029, 0042): [0043](decisions/0043-tracking-the-machine-across-a-videos-frames.md), accepted | 4 (b) |
 | The lab's iRC program, if it changes decision 0033 | beside |
 
 ### Questions for Daniel

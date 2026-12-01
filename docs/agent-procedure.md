@@ -154,6 +154,18 @@ the job is done. Otherwise the job waits for you:
      source you cannot reach (item 1 above; Dr. Li's rule of 2026-11-05 for sources, extended to
      cut-outs by Daniel on 2026-11-25). Their drawing is saved in `request.json`; `preview_cutouts` reads it. If they skip,
      log the fault as an issue.
+   - **Frames of one video: get one right, then track it to the others** (decision 0043).
+     Once one frame's cut-out is right (yours, or the person's drawing), call
+     `track_video_frames(run, video, from_photo=<that photo>, prompt="mask")`: SAM 2 follows the
+     machine through the whole clip (about 90 s for a 30 s 4K clip) and keeps a mask for every
+     photo of the run taken from that video. Open its `sheet`; where a photo's tracked mask looks
+     right, call it again with `use_for_photos` (or `set_photo` with `{"method": "mask",
+     "mask": <its mask>}`), then `preview_cutouts`. On the TM-1 a finished mask carried at IoU
+     0.88-0.95 to frames a third of the way round the machine, against 0.53-0.83 for SAM alone
+     with the same boxes. Without a finished cut-out, a SAM box on the view where the machine
+     stands clearest of the room (`prompt="sam"`) still carried 0.88-0.92 to the others. A
+     tracked mask can keep what stands in front of the machine where no prompted frame showed
+     it (the TM-1's caution panel): remove it with an edit, as above.
    - Preview again after each change. Specks are dropped by `min_piece` (default 0.02).
    - **Nothing fills in what stands in front of the machine.** Log it as an issue on the twin,
      naming the photo and what is hidden.

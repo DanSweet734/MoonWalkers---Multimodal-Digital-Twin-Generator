@@ -209,3 +209,36 @@ what that means:
   given two corners 90° apart as a grid turned 45°, the multi-view model put the T33901's front
   within 3.5° and 7.7° of where the photos imply. The single-image model, given one corner, turned
   the machine square to an axis instead. Decision 0022 feeds corners as that grid.
+
+## SAM 2 for tracking across a video (added 2026-11-30)
+Daniel approved the download on 2026-11-30 (decision 0043: "Large, 898 MB"). Only weights were
+added: the environment's transformers 4.57.1 already holds SAM 2's video model
+(`transformers.models.sam2_video`, `Sam2VideoModel` and `Sam2VideoProcessor`), so no package was
+installed or upgraded. Meta's own `sam2` package (its README "strongly recommended" WSL on Windows)
+is not used.
+- **Download** (not gated, so no login), pinned to the repository's revision of that day, five
+  files only (not the `.pt` checkpoint or the YAML, which Meta's own code reads):
+  ```powershell
+  & C:\mw-gen\hunyuan3d-2\.venv\Scripts\hf.exe download facebook/sam2.1-hiera-large model.safetensors config.json preprocessor_config.json processor_config.json video_preprocessor_config.json --revision 665f8e2ad61cf5f53d65644ff27c8ee525124610 --local-dir C:\mw-gen\models\facebook\sam2.1-hiera-large
+  ```
+  On 2026-11-30 it was fetched by a script with `huggingface_hub.snapshot_download` and the same
+  revision and files, which also wrote `DOWNLOAD.json` beside them (the repository, the revision,
+  each file's size and SHA-256). A track's `track.json` copies the repository, revision and the
+  weights' SHA-256 from it; write it by hand if the files are fetched with `hf download`.
+- **Checked:**
+  - `model.safetensors` is 897,897,416 bytes;
+  - its SHA-256, `dc407dce21301fd94abb395c5099b4f2c455fdc8a8f261ac3d0ea6d4cd197230`, matches the
+    one Hugging Face lists for that revision
+    (https://huggingface.co/api/models/facebook/sam2.1-hiera-large/revision/665f8e2ad61cf5f53d65644ff27c8ee525124610?blobs=true,
+    read 2026-11-30, which also says `"gated": false`).
+- **License:** Apache-2.0: "The SAM 2 model checkpoints, SAM 2 demo code (front-end and back-end),
+  and SAM 2 training code are licensed under Apache 2.0" (https://github.com/facebookresearch/sam2,
+  README, read 2026-11-30); the model repository's tag is `apache-2.0`. transformers is Apache 2.0
+  (its `METADATA`).
+- **Use:** `generators/sam2_track.py` (`Sam2Config.under(root)`) runs
+  `scripts/sam2_track_job.py` with this environment's Python, as the generator's job is run. The
+  job decodes the video with ffmpeg (the path the backend found, decision 0042), one frame at a
+  time, and keeps on the GPU only what the model reads again (the last 17 frames' outputs and the
+  prompted frame's): a whole 27.7 s 4K clip (1661 frames) tracked in about 90 s with 0.81 GB of
+  GPU memory at most. `... pipelines.b track` runs it (the tool guide).
+- **Disk:** 898 MB in `models\facebook\sam2.1-hiera-large`.

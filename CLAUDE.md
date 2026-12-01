@@ -7,10 +7,15 @@ catalogs) into **functional digital twins** exported as OpenUSD (`.usd`) for NVI
 Dr. Thomas Lu). Full background: `docs/research/project-context.md` (read sections as needed, don't load it all).
 
 ## Current phase: the video plan, Phase 4 (b) - SAM 2 tracking across frames (starting 2026-11-30)
-**Start here:** `docs/video-plan.md`, Phase 4 and its "Hand-off (2026-11-30, from the Phase 3
-chat)", on branch `feat/video-phase-4-sam2-tracking`; decision 0043 is Phase 4's to write. SAM 2
-is an install: read its versions and sizes, then ask Daniel. Stop for review with a PR; merge
-only on Daniel's word.
+**Phase 4 (b) is built and measured, in its PR for Daniel's review** (branch
+`feat/video-phase-4-sam2-tracking`; merge only on his word): decision 0043 accepted by Daniel
+before any code ("Take all recommendations"); SAM 2.1 large's weights only (898 MB, his word),
+run by the generator environment's transformers 4.57.1 (`docs/setup/generators.md`); `...
+pipelines.b track` and the MCP tool `track_video_frames` (31 tools, `use_for_photos`), tracks in
+`<run>/tracks/<video>_<NNN>/`. Measured against his v8 cut-outs: his mask on one frame carries
+0.877-0.953 to the other two; SAM 1 alone 0.532-0.825; the CAUTION panel is kept where no
+prompted frame showed it. No twin built. The record: `docs/video-plan.md`, "SAM 2 tracking
+across a video".
 **Phase 3 is done** (PR #42 merged on Daniel's word, 2026-11-30; decision 0042 accepted, with
 its update: the agent asks the person to review its frame picks): `moonwalkers.video` (ffmpeg on
 the PATH or `MOONWALKERS_FFMPEG`), the MCP tools `preview_video_frames` and `add_video_frame`
@@ -479,6 +484,11 @@ Backend (run from `backend/`):
   `uv run python -m moonwalkers.pipelines.b cutouts <run> --gen-root C:\mw-gen` writes
   `<run>/cutouts/sheet.png` in seconds. A photo's `cutout` in `request.json` (SAM box and points,
   crop box, or drawn mask; fractions of the upright photo) replaces the automatic removal.
+- Carry one frame's cut-out through a run's video with SAM 2 (decision 0043): `uv run python -m
+  moonwalkers.pipelines.b track <run> --video <source id> --from-photo <source id> --prompt mask
+  [--compare <masks>]` (or `--at <s> --box X0 Y0 X1 Y1 [--point X Y keep|leave]`) writes
+  `<run>/tracks/<video>_<NNN>/` (a mask per frame photo, `sheet.png`, `track.json`); needs
+  `MOONWALKERS_GEN_ROOT`. The MCP tool `track_video_frames` does the same.
 - Pipelines A, C and D outside their tests (decision 0021): `uv run python -m moonwalkers.pipelines list`
   shows which are in; `... run D --input-type pdf_catalog <file or URL>... --out <file>` runs one and
   writes its checked result, storing nothing. Stubs run only in the tests (`stub_pipelines()`).
