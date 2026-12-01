@@ -841,12 +841,47 @@ the research note's second update of 2026-11-30, [worklog 2026-11-30](worklog/20
 - **No twin built** (the hand-off: the carousel's shield waits for the next TM-1 build). That
   build can take its frames' cut-outs from one drawn frame and a track.
 
+PR #43 was merged on Daniel's word (2026-11-30).
+
+### Frame picking from a track, and the next TM-1 build's research (2026-11-30)
+Daniel's answers after PR #43: "Let's build it" for 0043's 6(c), and, for the next TM-1 build,
+"Let's do some research on this, what do you think the best approach would be? Once we come to
+a decision on this I'll give you the green light to get to work."
+- **Frame picking, built** (branch `feat/video-phase-4c-frame-picking`; decision 0043, "Frame
+  picking"): a track also records each frame's border share; `pick_video_frames` (32 tools) and
+  `... pipelines.b pick-frames` cut the tracked span into windows of time and propose from each
+  the sharp frame where the least of the machine runs off the frame. The first rule, "the whole
+  machine in frame", found no frame on the TM-1's portrait clip. On the three tracks from
+  Daniel's masks, four picks gave the right side (1.5-2.5 s), the front-left corner (13.053 s,
+  his own frame, in two tracks) or the front right (6.938 s), the left guard close up (17-18.6 s)
+  and the back (27.0-27.4 s). A coarse measure: the person still names and reviews the views.
+- **The carousel's shield, researched (no build until Daniel's word):**
+  - In the photos (`20261105_134300`, `134346`), the umbrella carousel wears a white drum about
+    half a metre across, with a box and the black motor above it; the tool holders hang below
+    its rim, above a dark band with the pocket numbers 9 8 7 6. The drum reads as a fixed cover
+    and the numbered band and holders as the part that turns [INFERENCE; the filed manual is
+    checked at the build].
+  - In v8's own generated mesh the drum is there and whole: a radial profile about the
+    carousel's axis (centre (0.245, -0.18)) finds a wall at radius 0.14-0.18 units (0.39-0.50 m
+    across at v8's 1.3753 m a unit) covering 29-36 of 36 ten-degree sectors from z 0.02 to 0.18
+    units (0.22 m tall), with short generated holders below. v8's cut (radius 0.188, z -0.01 to
+    0.20) took all of it, which is why the stand-in carousel shows bare. v7's cut (radius
+    0.208) ended at its own drum's wall (most of it at radius 0.20-0.22), so v7 kept the drum. Renders and the profile script:
+    `data/scratch/2026-11-30_v7-mesh/` (`drum_v8.png`, `radial.py`, `drum.py`).
+  - **Recommended:** v9 is v8 with only the shield fixed, as v6 was v5 with only the hold:
+    v8's generated mesh copied, Daniel's touched-up cut-outs, decision 0034's hold. The
+    generated drum is kept on the frame (cut first, so the head's box does not take its edge);
+    only what hangs below it is cut, and the 10-pocket stand-in hangs under the drum where the
+    photos show the holders. If the preview shows the kept drum holed or ragged: a labelled
+    stand-in drum at the measured 0.49 m by 0.22 m instead.
+  - **Tracked cut-outs as their own trial, not in v9:** one cut-out carried by SAM 2 to the other
+    frames, a mesh generated from them with the same seed in scratch, scored on v3's photos
+    against v8's 0.745, 0.804 and 0.793. Two changes in one version would leave neither judged
+    (v5 and v6's lesson). If it holds, the next build from fresh frames uses tracking.
+
 **For the next phase:**
-- **Picking frames automatically** (0043's 6(c), not built): `frames.json` already gives every
-  frame's share covered and the edges the mask reaches, the first two of Phase 3's proposed
-  criteria [INFERENCE].
-- **The next TM-1 build** (v9): the carousel's shield, and its cut-outs from one drawn frame
-  tracked to the others.
+- **The next TM-1 build** (v9): the shield as above, on Daniel's green light; then the tracked
+  cut-outs' trial.
 - **Still open:** the runner's stale callback id; the hold check; the orthographic overlay
   cameras (Phase 3's list).
 

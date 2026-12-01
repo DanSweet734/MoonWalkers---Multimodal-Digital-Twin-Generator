@@ -16,9 +16,10 @@ Steps:
    mask. Track forward to the span's end, streaming; then, in a second session, from the
    prompted frame backward to the span's start, the earlier frames decoded in chunks and fed
    newest first.
-3. For each frame: the share of the frame the mask covers and whether it touches the frame's
-   edges (``frames.json``). For the frames asked for (``keep``): the mask, full size, with
-   ``min_piece`` applied as a cut-out's is, and its IoU against a mask given in ``compare``.
+3. For each frame: the share of the frame the mask covers, the edges it touches and the share
+   of the frame's border it covers (``frames.json``). For the frames asked for (``keep``): the
+   mask, full size, with ``min_piece`` applied as a cut-out's is, and its IoU against a mask
+   given in ``compare``.
    A sheet of tiles at about ``sheet_every_s`` with the mask over the frame.
 """
 
@@ -96,10 +97,14 @@ def backward_chunks(prompt_s: float, start_s: float, chunk_s: float = CHUNK_S) -
 
 
 def coverage(mask: np.ndarray, band: float = EDGE_BAND) -> dict[str, Any]:
-    """The share of the frame a boolean mask covers, and which edges it reaches (within ``band``
-    of the side): a frame whose mask touches an edge does not hold the whole machine."""
+    """The share of the frame a boolean mask covers, which edges it reaches (within ``band`` of
+    the side) and the share of that border it covers: a frame whose mask touches an edge does
+    not hold the whole machine, and the border share says how much of it runs off the frame
+    (decision 0043, 6(c))."""
     h, w = mask.shape
     by, bx = max(round(band * h), 1), max(round(band * w), 1)
+    ring = np.ones_like(mask, dtype=bool)
+    ring[by : h - by, bx : w - bx] = False
     edges = [
         name
         for name, part in (
@@ -110,7 +115,8 @@ def coverage(mask: np.ndarray, band: float = EDGE_BAND) -> dict[str, Any]:
         )
         if part.any()
     ]
-    return {"share": round(float(mask.mean()), 4), "edges": edges}
+    border = float(mask[ring].mean()) if ring.any() else 0.0
+    return {"share": round(float(mask.mean()), 4), "edges": edges, "border": round(border, 4)}
 
 
 def prune_session(session: Any, frame_idx: int, keep_back: int) -> None:

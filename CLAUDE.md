@@ -7,11 +7,21 @@ catalogs) into **functional digital twins** exported as OpenUSD (`.usd`) for NVI
 Dr. Thomas Lu). Full background: `docs/research/project-context.md` (read sections as needed, don't load it all).
 
 ## Current phase: the video plan, Phase 4 (b) - SAM 2 tracking across frames (starting 2026-11-30)
-**Phase 4 (b) is built and measured, in its PR for Daniel's review** (branch
-`feat/video-phase-4-sam2-tracking`; merge only on his word): decision 0043 accepted by Daniel
-before any code ("Take all recommendations"); SAM 2.1 large's weights only (898 MB, his word),
-run by the generator environment's transformers 4.57.1 (`docs/setup/generators.md`); `...
-pipelines.b track` and the MCP tool `track_video_frames` (31 tools, `use_for_photos`), tracks in
+**Frame picking from a track (0043's 6(c)) is built, in its PR for Daniel's review** (branch
+`feat/video-phase-4c-frame-picking`; merge only on his word; "Let's build it"): tracks record
+each frame's border share; `... pipelines.b pick-frames` and the MCP tool `pick_video_frames`
+(32 tools) propose one sharp frame per window of time, least border first. "The whole machine in
+frame" never holds on the TM-1's portrait clip; the picks gave its right side, front-left corner
+(Daniel's 13.053 s), left guard and back; a coarse measure, so the person's review stays.
+**The next TM-1 build (v9): researched, waiting for Daniel's decision and green light** (his
+word: no work before it). Recommended: v8 with only the shield fixed (v8's generated drum kept
+on the frame, radius 0.14-0.18 units; v8's mesh copied; decision 0034's hold); tracked cut-outs
+as a separate scratch trial. The record: `docs/video-plan.md`, "Frame picking from a track, and
+the next TM-1 build's research".
+**Phase 4 (b) is done** (PR #43 merged on Daniel's word, 2026-11-30): decision 0043 accepted by
+Daniel before any code ("Take all recommendations"); SAM 2.1 large's weights only (898 MB, his
+word), run by the generator environment's transformers 4.57.1 (`docs/setup/generators.md`); `...
+pipelines.b track` and the MCP tool `track_video_frames` (`use_for_photos`), tracks in
 `<run>/tracks/<video>_<NNN>/`. Measured against his v8 cut-outs: his mask on one frame carries
 0.877-0.953 to the other two; SAM 1 alone 0.532-0.825; the CAUTION panel is kept where no
 prompted frame showed it. No twin built. The record: `docs/video-plan.md`, "SAM 2 tracking
@@ -489,6 +499,9 @@ Backend (run from `backend/`):
   [--compare <masks>]` (or `--at <s> --box X0 Y0 X1 Y1 [--point X Y keep|leave]`) writes
   `<run>/tracks/<video>_<NNN>/` (a mask per frame photo, `sheet.png`, `track.json`); needs
   `MOONWALKERS_GEN_ROOT`. The MCP tool `track_video_frames` does the same.
+  Propose frames from a track (decision 0043, 6(c)): `uv run python -m moonwalkers.pipelines.b
+  pick-frames <run> --video <source id> [--track <name>] [--count 4]` writes
+  `<run>/frames/<video>_picks.png` and adds nothing; the MCP tool `pick_video_frames`.
 - Pipelines A, C and D outside their tests (decision 0021): `uv run python -m moonwalkers.pipelines list`
   shows which are in; `... run D --input-type pdf_catalog <file or URL>... --out <file>` runs one and
   writes its checked result, storing nothing. Stubs run only in the tests (`stub_pipelines()`).

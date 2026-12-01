@@ -48,7 +48,9 @@ __all__ = [
     "Pick",
     "ScanFrame",
     "Stamp",
+    "Tile",
     "VideoInfo",
+    "contact_sheet",
     "extract_png",
     "find_ffmpeg",
     "frame_name",
@@ -59,6 +61,7 @@ __all__ = [
     "probe",
     "scan_video",
     "take_frame",
+    "thumbnails",
     "tile_times",
 ]
 

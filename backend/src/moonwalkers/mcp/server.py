@@ -115,6 +115,7 @@ from moonwalkers.pipelines.b.pipeline import (
 )
 from moonwalkers.usd.exporter import ExportError
 from moonwalkers.video import SHARPEST_WITHIN_S, FFmpegError
+from moonwalkers.video.mask_picks import DEFAULT_COUNT as DEFAULT_PICK_COUNT
 from moonwalkers.workspace import (
     OPEN_STAGES,
     REFERENCE_FILE,
@@ -126,7 +127,7 @@ from moonwalkers.workspace import (
     sha256_of,
     video_suffix,
 )
-from moonwalkers.workspace.track import track_video, use_tracked_masks
+from moonwalkers.workspace.track import pick_track_frames, track_video, use_tracked_masks
 from moonwalkers.workspace.video import add_video_frame as take_video_frame
 from moonwalkers.workspace.video import preview_video_frames as video_sheet
 
@@ -138,6 +139,7 @@ from .reports import (
     DryRunReport,
     FileValidation,
     FrameAdded,
+    FramePicksReport,
     FramesPreview,
     FrameTile,
     GenerationReport,
@@ -150,6 +152,7 @@ from .reports import (
     NumberedIssue,
     PartPreview,
     PartsPreviewReport,
+    PickedFrame,
     PreviewReport,
     ProfileSliceReport,
     ReferenceSummary,
@@ -175,7 +178,8 @@ fact cited. Follow docs/agent-procedure.md. The usual order is:
 - a video (decision 0042): add_input with input_type walkthrough_video (or a dashboard upload),
   preview_video_frames (open its sheet), then add_video_frame for each view: the frame becomes
   a machine photo, and everything after treats it as one; track_video_frames (decision 0043)
-  carries one photo's cut-out (or a SAM box) to the video's other frames;
+  carries one photo's cut-out (or a SAM box) to the video's other frames, and
+  pick_video_frames proposes frames from a track for the person to review;
 - preview_cutouts (open its sheet): where a photo's cut-out keeps what stands in front of the
   machine or loses part of it, give it a cutout with set_photo (decision 0029), which also
   corrects a view or use;
@@ -755,6 +759,62 @@ def create_server(
                     else "Open the sheet; then use_for_photos (or set_photo with method 'mask' "
                     "and a mask above) for the photos whose tracked mask is right."
                 ),
+            )
+
+    @server.tool(annotations=LOCAL_WRITE)
+    def pick_video_frames(
+        run: str,
+        video: str,
+        track: str | None = None,
+        count: int = DEFAULT_PICK_COUNT,
+        start_s: float | None = None,
+        end_s: float | None = None,
+    ) -> FramePicksReport:
+        """Propose frames of the run's video from a SAM 2 track's masks (decision 0043, 6(c)):
+        the tracked span is cut into count equal windows of time (a stand-in for the angle round
+        the machine; the clip has no camera pose) and each gives its sharp frame where the
+        least of the machine runs off the frame, the larger in frame on a tie. track: a folder
+        name under <run>/tracks/ (default: the video's newest; make one with
+        track_video_frames, a box on the clearest frame is enough). Writes
+        <run>/frames/<video>_picks.png; adds nothing. Open the sheet, name each pick's view in
+        the operator's words, show the picks to the user for review (decision 0042's update),
+        then add_video_frame at each time_s with sharpest_within_s 0. Frames filed after the
+        track have no tracked mask: track again from one of them with prompt "mask" and
+        use_for_photos, or cut them out as any photo."""
+        with guarded():
+            run_dir = ws.run_dir(run)
+            done = pick_track_frames(
+                ws, run_dir, video, track=track, count=count, start_s=start_s, end_s=end_s
+            )
+            picks, tile = [], 0
+            for p in done.picks:
+                f = p.frame
+                if f is not None:
+                    tile += 1
+                picks.append(
+                    PickedFrame(
+                        tile=tile if f is not None else None,
+                        window_s=list(p.window),
+                        time_s=round(f.time_s, 6) if f else None,
+                        share_pct=round(f.share * 100, 1) if f else None,
+                        border_pct=round(f.border * 100, 1) if f and f.border is not None else None,
+                        edges=list(f.edges) if f else [],
+                        sharpness_pct=round(p.sharpness_share * 100) if f else None,
+                        whole=p.whole,
+                        reason=p.reason,
+                    )
+                )
+            found = sum(p.frame is not None for p in done.picks)
+            return FramePicksReport(
+                run=run,
+                video=video,
+                track=ws.relative(done.track),
+                sheet=str(done.sheet) if done.sheet else None,
+                frames_tracked=done.frames_tracked,
+                picks=picks,
+                note=f"{found} of {len(picks)} windows gave a frame. Proposals only: name their "
+                "views, ask the user to review them, then add_video_frame at each time_s with "
+                "sharpest_within_s 0.",
             )
 
     # -------------------------------------------------------------------- reading notes
