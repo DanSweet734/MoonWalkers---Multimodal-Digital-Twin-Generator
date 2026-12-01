@@ -879,9 +879,65 @@ a decision on this I'll give you the green light to get to work."
     against v8's 0.745, 0.804 and 0.793. Two changes in one version would leave neither judged
     (v5 and v6's lesson). If it holds, the next build from fresh frames uses tracking.
 
+PR #44 was merged on Daniel's word (2026-11-30), with his answers: "1. let's go your
+recommendation again, that sounds best of the options presented. 2. Let's run it after v9".
+
+### `haas/tm1@v9`: v8 with the carousel's shield (2026-11-30)
+Run `2026-11-30_run-004`, set up by
+`data/machines/haas-tm1/part_cutting/2026-11-30_spec/compose_v9.py` (branch
+`feat/tm1-v9-carousel-shield`):
+- **The drum, slice by slice** (`data/scratch/2026-11-30_v7-mesh/drum_slices.py`, 0.01-unit
+  slices about (0.245, -0.18)): the wall at radius 0.14-0.18 from z 0.05 to a lip at 0.18-0.19;
+  a closed floor at z 0.09-0.10; under it a lumpy disc (z 0.03-0.05) and sparse holders to
+  z -0.05.
+- **The one change:** a first cut names the frame (the drum: radius 0.188, v8's cut's radius,
+  z 0.05-0.20), so the head's boxes after it cannot take its edge; the removed
+  `carousel_tools` keeps z -0.01 to 0.05 only; the stand-in and `carousel_index` hang from the
+  drum's rim at z 0.05 (v8: 0.20). The manuals' umbrella tool changer pages describe loading and
+  recovery, not the cover, so the drum as a fixed cover stays [INFERENCE] from the photos.
+- **The preview's faults, fixed:** three non-manifold points on the drum's lower edge (removed
+  with the disc by 0.02-unit boxes cut before the drum, as v8 fixed its one) and eleven holes
+  along that edge (patched flat). Then 19 holes listed (v8: 23), no non-manifold points.
+- **Checks:** the dry run (`data/scratch/2026-11-30_dry-run-003/`) and the real build, both
+  validators clean on all five files. The carousel render
+  (`data/scratch/2026-11-30_v7-mesh/carousel_2026-11-30_run-004.png`) shows the drum with the
+  stand-in's holders under its rim, as photo `20261105_134300` shows them.
+- **Waiting:** Daniel's Isaac Sim check (the run's `RUN.md`, "For Daniel's check": v8's steps
+  and the carousel turning under the drum) and his review in the dashboard.
+
+### The tracked cut-outs' trial (2026-11-30, after v9)
+Can one finished cut-out, carried by SAM 2 to the clip's other frames, stand in for touching up
+every frame? In `data/scratch/2026-11-30_tracked-trial/` (`setup_trial.py`, `score_trial.py`;
+nothing stored): three scratch runs with v8's request, each keeping one of Daniel's touched-up
+cut-outs and giving the other two frames the masks SAM 2 carried from it (the measure's tracks,
+`2026-11-30_sam2-measure/border_<id>/`). Each generated with v8's settings and seed (83-85 s).
+Each whole generated mesh, oriented as v8's spec orients its mesh and unscaled, with no cut list
+or stand-ins, was fitted by silhouette (`part_views.fit_fed_photos`, the scorer's own) to v3's
+fed photos and to v8's frames. v8's own mesh was scored the same way, so the comparison is mesh
+against mesh (v8's scorecard, 0.745, 0.804 and 0.793, was of the whole twin with its stand-ins):
+
+| Mesh | v3's photos: front, left, right | Mean | v8's frames, mean |
+|---|---|---|---|
+| v8 (Daniel's three touched-up cut-outs) | 0.728, 0.778, 0.757 | 0.754 | 0.788 |
+| tracked from his 13.053 s cut-out | 0.742, 0.756, 0.791 | 0.763 | 0.777 |
+| tracked from his 6.788 s cut-out | 0.737, 0.799, 0.788 | 0.775 | 0.792 |
+| tracked from his 26.049 s cut-out | 0.765, 0.810, 0.751 | 0.775 | 0.781 |
+
+- **Read:** each tracked trial matches v3's photos at least as well as v8's mesh on average
+  (+0.009 to +0.021), from one touched-up cut-out instead of three; per photo the change is
+  mixed (two of nine lower, by 0.006 and 0.022). On v8's own frames they are within 0.011.
+- **Limits:** one generation per trial; the spread between generations from near-equal masks is
+  not measured, so differences of 0.01-0.02 may be noise [INFERENCE]. The generator answers the
+  masks strongly: the trial meshes look visibly different from v8's (`inspect_raw/views.png`),
+  and silhouette IoU does not see broken or holed surfaces, the fault v4 was rejected for.
+- **So** [INFERENCE]: tracking one finished cut-out loses nothing measurable here and saves
+  touching up the others. A twin built from a trial mesh would need its own cut list (its
+  shapes differ from v8's); none was built.
+
 **For the next phase:**
-- **The next TM-1 build** (v9): the shield as above, on Daniel's green light; then the tracked
-  cut-outs' trial.
+- **v9:** Daniel's check and review.
+- **The trial:** Daniel's call whether the next TM-1 build from fresh frames uses tracked
+  cut-outs (the procedure already offers them).
 - **Still open:** the runner's stale callback id; the hold check; the orthographic overlay
   cameras (Phase 3's list).
 
