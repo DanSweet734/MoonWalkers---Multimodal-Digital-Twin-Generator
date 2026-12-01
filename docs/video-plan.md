@@ -591,9 +591,10 @@ path that exists. **Proposed shape** (a decision record, 0042):
   - built as a new version through the chat's script route, dry-run first;
   - compared with v3 on the scorecard;
   - its joints and programs carry over from v3's facts.
-- [ ] Decision 0042; code, tests; docs (tool guide, procedure, pipeline guide on the input type)
-- [ ] The TM-1 from video frames, dry-run, built; **Daniel's check** in Isaac Sim, levels 1-3
-- [ ] Pull request; stop
+- [x] Decision 0042; code, tests; docs (tool guide, procedure, pipeline guide on the input type)
+- [x] The TM-1 from video frames, dry-run, built; **Daniel's check** in Isaac Sim, levels 1-3
+  (v7 and v8, 2026-11-30; "Video frames as photos", below)
+- [x] Pull request; stop
 
 **Measured by:**
 - the scorecard against `haas/tm1@v3`: the photo match on the same photos of 2026-11-05, the
@@ -680,6 +681,55 @@ path that exists. **Proposed shape** (a decision record, 0042):
   request, "Beside the phases"); the advisors' page of the plan is due that week, for the meeting
   of 2026-12-03 [INFERENCE: the next Thursday] (Daniel, 2026-11-25).
 - **The quick suite:** 926 passed at `main` after Phase 1; Phase 2 changed no code.
+
+### Video frames as photos (2026-11-30)
+The record: [decision 0042](decisions/0042-a-video-as-a-source-of-photos.md) (its "As built" and
+the update on reviewing frames), [worklog 2026-11-30](worklog/2026-11-30.md), the research note's
+update of 2026-11-30, and the runs' `RUN.md` files (Daniel's checks).
+- **Built:** `moonwalkers.video` (ffmpeg found through `MOONWALKERS_FFMPEG` or the PATH; the
+  sharpness scan, the contact sheet with its own bitmap font); `workspace/video.py`; the MCP
+  tools `preview_video_frames` and `add_video_frame` (30 tools); `add_input` and the dashboard's
+  upload take an MP4 or MOV; Pipeline B cites the video and each frame's time; the job page shows
+  each frame's video and time; the scorer's `--photos <run>` (Phase 2's tool gap 8, closed).
+- **The TM-1 from video:** four corner frames of the two circles of 2026-11-19, three fed and one
+  evidence; no frame chosen had to be passed over for blur (the plan's measure: 0 per view). A
+  first try (`2026-11-30_run-001`, the front left at 14.0 s) gave a mesh bent
+  in plan and was not built.
+  - **`haas/tm1@v7`** (run `2026-11-30_run-002`, `part_cutting/2026-11-30_spec/compose_v7.py`):
+    SAM cut-outs with edits set by script; yaw 0 and scale by the cited 64 in depth (departures
+    from 6(a), in decision 0042). Daniel's check: levels 1-3 met on the numbers (rest -0.0135 mm,
+    O40001's tip within 0.014 mm of the path); flaws: both sides open, the table's guard floating
+    in two pieces, no pendant.
+  - **`haas/tm1@v8`** (run `2026-11-30_run-003`, `compose_v8.py`): Daniel's touched-up cut-outs;
+    the whole generated table cut away; labelled stand-ins for the side guards and the pendant
+    (Daniel's choice). **Daniel's check (2026-11-30):** "nothing moves nothing looks to be
+    floating"; the slide check "normal and nothing looked to be clipping"; O40001 "looked good"
+    in a fresh session (the tip within 0.014 mm of the path, every block within 0.01 s). Lost:
+    "the shield around the carousel got deleted": v8's carousel cut took the generated drum,
+    which v6's and v7's meshes kept. Both versions need review in the dashboard.
+- **The scorecard** (silhouette IoU; sizes against the cited ones):
+
+  | | v8 | v7 | v6 | v3 |
+  |---|---|---|---|---|
+  | v3's three photos of 2026-11-05 | 0.745, 0.804, 0.793 | 0.713, 0.800, 0.724 | 0.750, 0.769, 0.832 | 0.751, 0.797, 0.842 |
+  | the back photos 133737, 133756 | 0.454, 0.633 | 0.458, 0.610 | 0.478, 0.631 | 0.490, 0.662 |
+  | width against the cited | +2.8% | -9.4% | | |
+
+  On v3's own photos, v8 (from video frames) is within 0.007 of v3 on two and 0.049 under it on
+  the third; all four versions are under 0.67 on the back photos, which none was fed.
+
+**For the next phase** (Daniel chooses Phase 4 at this review):
+- **The carousel's shield:** a fixed stand-in drum, or a narrower carousel cut that leaves the
+  generated drum on the frame (v9, when the TM-1 is next built).
+- **Picking frames automatically** [INFERENCE, not built]: rank the sheet's frames by how much of
+  the frame the cut-out fills and whether it touches the edges, then sharpness, then spacing
+  round the machine. Until then the agent picks and the person reviews (Daniel, 2026-11-30;
+  decision 0042's update; the procedure, step 2, item 3).
+- **Filming advice for the next visit** [INFERENCE, from these clips]: landscape, or far enough
+  back that the whole machine is in the frame; a second's pause at each corner.
+- **Still open:** the runner's stale callback id (restart Isaac Sim before a program check);
+  the hold check (Phase 2's gap 1); the photo overlays' cameras are orthographic (Phase 2's
+  gap 4: they could not place the pendant from the close frames).
 
 ## Phase 4 (if time allows) - A second machine from video, or SAM 2 across frames
 For Daniel to choose at Phase 3's review, from what it shows:

@@ -6,10 +6,21 @@ catalogs) into **functional digital twins** exported as OpenUSD (`.usd`) for NVI
 "Functional" = moving parts (joints) **and** control logic, confirmed by our advisors (Dr. Bingbing Li,
 Dr. Thomas Lu). Full background: `docs/research/project-context.md` (read sections as needed, don't load it all).
 
-## Current phase: the video plan, Phase 3 - video frames as photos (starting 2026-11-26)
-**Start here:** `docs/video-plan.md`, Phase 3 and its "Hand-off (2026-11-26, from the Phase 2
-chat)", on branch `feat/video-phase-3-video-frames`; decision 0042 is Phase 3's to write. Stop
-for review with a PR; merge only on Daniel's word.
+## Current phase: the video plan, Phase 3 done, with its PR for review (2026-11-30)
+**Start here:** `docs/video-plan.md`, Phase 3's "Video frames as photos (2026-11-30)" and its
+"For the next phase"; Daniel chooses Phase 4 (a, b or c) at this review. Merge only on his word.
+**Phase 3** (branch `feat/video-phase-3-video-frames`; decision 0042 accepted by Daniel
+2026-11-30, with its update: the agent asks the person to review its frame picks):
+`moonwalkers.video` (ffmpeg on the PATH or `MOONWALKERS_FFMPEG`), the MCP tools
+`preview_video_frames` and `add_video_frame` (30 tools), videos in `add_input` and the
+dashboard's upload, frames filed under `inputs/frames/<clip>/` citing the video and time, the
+scorer's `--photos <run>`. **`haas/tm1@v8`** (run `2026-11-30_run-003`,
+`part_cutting/2026-11-30_spec/compose_v8.py`): four corner frames of the 2026-11-19 circles,
+Daniel's touched-up cut-outs, stand-ins for the side guards and pendant; **levels 1-3 met**
+(Daniel's check, 2026-11-30; tip 0.014 mm); IoU on v3's photos 0.745, 0.804, 0.793. Its
+carousel cut took the generated shield v6 and v7 kept: for v9. `haas/tm1@v7` (run-002) is the
+first try (sides open, guard floating, no pendant). Both need review. Restart Isaac Sim before
+a program check (the runner's stale callback id, not fixed).
 **Phase 2 is done** (PR #41 merged on Daniel's word, 2026-11-26): a fresh agent session built
 `haas/tm1@v5` (run `2026-11-25_run-001`, transcript `baa5b454`) from the same eight-photo job as
 v4 in 54.4 min, 100 MCP calls to 22 tools, no held-back file opened before `submit_twin`; quotes

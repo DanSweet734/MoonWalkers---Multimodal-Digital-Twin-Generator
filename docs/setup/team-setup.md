@@ -16,6 +16,7 @@ the fix goes into this page.
 | Node.js (LTS) | The dashboard only. Skip it if you work only on a pipeline |
 | GitHub CLI (`gh`) | Optional: opening pull requests from the terminal |
 | Claude Code | Optional, but it is how the team works (decision 0003) |
+| ffmpeg | Optional: taking photos from a walkthrough video (decision 0042). The tests that need it skip without it |
 
 **You can skip** Isaac Sim, the image-to-3D generators, Hugging Face access and an NVIDIA GPU.
 Those are for building twins from photos (Pipeline B) and checking them, which Daniel does. No
@@ -31,12 +32,14 @@ winget install --id astral-sh.uv -e
 winget install --id OpenJS.NodeJS.LTS -e     # dashboard only
 winget install --id GitHub.cli -e            # optional
 irm https://claude.ai/install.ps1 | iex      # Claude Code, optional
+winget install --id Gyan.FFmpeg -e          # ffmpeg, optional (videos)
 ```
 
 **macOS or Linux:**
 ```sh
 curl -LsSf https://astral.sh/uv/install.sh | sh
 curl -fsSL https://claude.ai/install.sh | bash   # Claude Code, optional
+brew install ffmpeg                              # ffmpeg, optional (videos; macOS, not tried)
 ```
 Install Git, Node.js LTS (https://nodejs.org/) and the GitHub CLI (https://cli.github.com/) the
 way your system usually does. On macOS, "Apple ships a binary package of Git with Xcode Command
@@ -60,6 +63,12 @@ The Node.js and GitHub CLI commands are those used on Daniel's machine
 ([windows-dev-setup.md](windows-dev-setup.md)). Claude Code needs a Pro, Max,
 Team, Enterprise or Console account; "The free claude.ai plan does not include Claude Code access"
 (same page). On Windows, Git for Windows also gives Claude Code its Bash tool (same page).
+
+**ffmpeg** is only for videos (decision 0042). Daniel's machine has gyan.dev's 9.0.2 `full_build`, winget
+package `Gyan.FFmpeg` ([research note](../research/2026-11-18-video-input-options.md), update of
+2026-11-25). The backend finds `ffmpeg` and `ffprobe` on the PATH, or the file `MOONWALKERS_FFMPEG`
+names. Check with `ffmpeg -version`. Without it, the video tests are skipped and everything else
+works. The Homebrew line is not tried on a Mac yet.
 
 ## 2. Get the repository
 ```

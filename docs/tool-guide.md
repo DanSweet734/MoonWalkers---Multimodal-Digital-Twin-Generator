@@ -5,13 +5,13 @@ us, what goes in and what comes out. The diagrams of how they fit together are i
 [how-a-twin-is-built.md](how-a-twin-is-built.md).
 
 Written on 2026-11-02, updated on 2026-11-09 for the lab's machines plan, Phase 1 (decisions
-0029 and 0030). Versions are from `backend/uv.lock`, `dashboard/package.json` and the setup guides
+0029 and 0030), and on 2026-11-30 for the video plan's Phase 3 (decision 0042). Versions are from `backend/uv.lock`, `dashboard/package.json` and the setup guides
 named in each row.
 
 **Contents**
 1. [Outside software](#outside-software)
 2. [Our own modules](#our-own-modules)
-3. [The agent's 28 MCP tools](#the-agents-28-mcp-tools)
+3. [The agent's 30 MCP tools](#the-agents-30-mcp-tools)
 4. [Commands people run](#commands-people-run)
 5. [Scripts that run inside Isaac Sim](#scripts-that-run-inside-isaac-sim)
 
@@ -19,12 +19,13 @@ named in each row.
 | Tool | What it is | What it does for us | In | Out | Version and source |
 |---|---|---|---|---|---|
 | **Claude Code** | Anthropic's AI coding agent | It is the platform's agent. It reads the documents, records cited facts, inspects the mesh, writes the geometry spec, and builds the twin through our MCP tools (decision 0003; confirmed by the advisors on 2026-10-22) | A person's request, documents, photos, tool results | Calls to our MCP tools, and cited notes and specs in the run folder | `.mcp.json`; `docs/agent-procedure.md` |
-| **MCP** (Model Context Protocol) **Python SDK** | A standard way for an AI agent to call a program's functions | Gives Claude Code our 28 tools | Tool calls with typed arguments | Typed results, or a readable error | `mcp` 2.3.0 (decision 0013) |
+| **MCP** (Model Context Protocol) **Python SDK** | A standard way for an AI agent to call a program's functions | Gives Claude Code our 30 tools | Tool calls with typed arguments | Typed results, or a readable error | `mcp` 2.3.0 (decision 0013) |
 | **Hunyuan3D-2mv** and **Hunyuan3D-2** | Tencent's image-to-3D models | Turn the machine's photos into one 3D mesh. The multi-view model takes 2-4 photos with their views; the single-image model takes 1 | Photos, each in a slot (front, left, back, right) | `mesh.glb`, untextured, in its own axes and units | hy3dgen 2.0.2, commit f8db630, under the Tencent Hunyuan 3D 2.0 Community License; installed in `C:\mw-gen`, its own Python environment (`docs/setup/generators.md`) |
 | **PyTorch** | A machine-learning framework that runs models on the GPU | Runs the Hunyuan3D models on the RTX 4090 | Model weights, prepared photos | The mesh, through the generator | torch 2.8.0 for CUDA 12.6, with diffusers 0.35.2 and transformers 4.57.1, in the generator's environment (`docs/setup/generators.md`, "Installed versions") |
 | **Hugging Face Hub** (`hf`) | Hugging Face's model hosting and its download tool | Downloads the Hunyuan3D weights once, and checks their SHA-256 | A model name | The weight files in `C:\mw-gen\models\` | huggingface-hub 0.36.0 (`docs/setup/generators.md`) |
 | **rembg** | A background remover | Cuts the machine out of each photo before the generator sees it: automatically (its default model, `u2net`), or with Meta's Segment Anything (SAM) from a box and points a person or the agent gives (decision 0029) | A photo, and its cut-out setting if any | The photo with its background removed | rembg 2.0.68, in the generator's environment; SAM is the quantised `sam_vit_b_01ec64`, Apache-2.0 (`docs/setup/generators.md`) |
 | **SciPy** | Scientific Python | Drops the small specks a cut-out leaves (`ndimage.label`), keeping the pieces of the machine | A cut-out's mask | The cleaned mask | scipy 1.16.3, in the generator's environment |
+| **FFmpeg** (`ffmpeg`, `ffprobe`) | The standard command-line video tools | Reads a walkthrough video: its size, turn and timestamps, every frame's sharpness, and the chosen frames as full-size upright PNGs (decision 0042). Called as a program, as the generator is; no package is added | An MP4 or MOV | Frames, timestamps, a contact sheet | 9.0.2 `full_build` from gyan.dev on Daniel's machine, on the PATH or named by `MOONWALKERS_FFMPEG`; optional for the teammates (`docs/setup/team-setup.md`) |
 | **OpenUSD** (usd-core, `pxr`) | Pixar's scene format, with its physics schema UsdPhysics | Writes and reads the twin: parts, joints, drives, limits and couplings that Isaac Sim simulates | Our parts and joints in SI units | `twin.usdc` and check files (binary `.usdc` or text `.usda`) | `usd-core` 26.8 (decision 0010) |
 | **NVIDIA Isaac Sim** (with PhysX) | NVIDIA's robotics simulator on Omniverse | Where a person checks that the twin moves and is controlled as the manual says | A `.usdc` file, plus our runner and recorder scripts | What the person sees, and recordings of every joint | Isaac Sim Full 6.2.0, Kit 110.4.0, build 386251 (`docs/setup/isaac-sim-check.md`) |
 | **NVIDIA Omniverse Asset Validator** | NVIDIA's checker for USD files | A second check of every twin file, besides ours: by hand, and in every dry run through its Python API. `preview_twin`'s mesh warnings follow its definitions | A `.usd` file | Errors and warnings, or "No issues found." | `omniverse-asset-validator` 1.18.0 (`omni_asset_validate`), a development dependency |
@@ -49,15 +50,16 @@ All in `backend/src/moonwalkers/` (Python 3.12) except the dashboard.
 | `workspace` | The data folder as the shared workspace of the agent and the dashboard: run folders are jobs, and their files say how far each has got. An uploaded photo already filed in any folder under the machine's `inputs/photos/` is used where it is, not saved again; a photo's view, use and cut-out can be corrected until the mesh is generated. A job's photos say whether their cut-out's preview is current or stale (decision 0041) | Uploads, run folders | Job lists, saved inputs, status |
 | `api` | The dashboard's API: jobs, twins, sources, reviews and files (decision 0014). `security.py` keeps it to this computer (it answers on 127.0.0.1 only and checks each request's host); `typescript.py` writes the dashboard's types from its schema, so they are never copied by hand. Since decision 0041 it saves a photo's cut-out (`PUT .../photos/{source}/cutout`) and runs the cut-out preview (`POST .../cutouts`, needs `MOONWALKERS_GEN_ROOT`); it never runs the generator | HTTP requests | JSON and files; `dashboard/src/api/types.gen.ts` |
 | `dashboard/` (React) | The web pages people use. The upload form adds each pick of photos to the ones chosen, so they can come from several folders (`src/lib/picks.ts`). A job's page draws each generator photo's cut-out: SAM's box and points, a crop box, and polygons or lines to add or remove, over the previewed cut-out (`src/components/cutout.tsx`, `src/lib/cutout.ts`; decision 0041) | Clicks, uploads, drawings | Jobs started, cut-outs saved and previewed, reviews recorded |
-| `mcp` (with `reports.py`) | The MCP server that gives Claude Code its 28 tools ([below](#the-agents-28-mcp-tools)); `reports.py` defines what each tool returns | Tool calls | Run folders, notes, specs, builds |
+| `mcp` (with `reports.py`) | The MCP server that gives Claude Code its 30 tools ([below](#the-agents-30-mcp-tools)); `reports.py` defines what each tool returns | Tool calls | Run folders, notes, specs, builds |
 | `orchestrator` (with `router.py`, `photos.py`) | Sends each input to its pipeline, then reuses a stored twin or stores a new version and has it exported. It is the only writer to the knowledge base | A job's request | A twin version, or the reused one |
+| `video` (`ffmpeg.py`, `frames.py`, `sheet.py`) | A video as a source of photos (decision 0042): finds ffmpeg, scans every frame's sharpness (the variance of the Laplacian on a grey copy 960 pixels wide, as a share of the clip's median; under half is blurred), draws a contact sheet with its own digit font, and takes the sharpest frame within 0.25 s of a time, re-made exactly by its timestamp. `workspace/video.py` files a frame under `inputs/frames/<clip>/` with its `SOURCES.md` row and adds it to a run as a photo | A video and times | `<run>/frames/<clip>.png`, frame PNGs, photo entries with their `frame` |
 | `kb` (`json_store.py`, `keys.py`, `reviews.py`) | The knowledge base: one JSON file per record, behind an interface Neo4j can replace (decisions 0005, 0008). `keys.py` turns a maker and model into one key, aliases included; `reviews.py` keeps people's approvals and rejections as append-only records (decision 0015) | Results, twin versions, reviews | The same, by machine key (`grizzly/t33901`) |
 | `pipelines` (A, C, D; `fixture_stub.py`, `cli.py`) | The teammates' pipelines: nameplates and data sheets (A, Ava), drawings and schematics (C, Kiran), catalogs and online resources (D, Sarkis). Until theirs are in, `fixture_stub.py` stands in for them in the tests only, and `cli.py` lets an owner run theirs alone (decision 0021) | Their input types | A `PipelineResult` each |
 
 ### Pipeline B: photos to a jointed twin (`pipelines/b/`)
 | Module | What it does | In | Out |
 |---|---|---|---|
-| `photos.py` | Picks which photos feed the generator, in which slot, from their views (decision 0022) | The run's photos and views | Generator slots |
+| `photos.py` | Picks which photos feed the generator, in which slot, from their views (decision 0022); a photo taken from a video keeps its video and time, and the parts cite them (decision 0042) | The run's photos and views, and any videos | Generator slots |
 | `generators/` (`hunyuan3d.py`, `subprocess_job.py`, `scripts/hunyuan3d_shape_job.py`) | Runs the image-to-3D model in its own environment: a JSON job goes in to the generator's Python, a JSON result comes back, so its libraries never mix with ours. It first turns each photo upright and cuts the machine out (automatically, or by the photo's SAM box, crop box or drawn mask; decision 0029), then adds and removes the cut-out's drawn polygons and lines in order (decision 0041). A preview writes each cut-out as `masks/<view>.png` and can measure it against masks given to compare (IoU) | Photos, with any cut-outs | `generator/mesh.glb` and a record of versions |
 | `inspection.py`, `mesh_tools.py` | Orient the mesh and measure it: extents, round parts, PNG views. Circle fits slice across an axis or any direction, optionally within a box. `mesh_faults` finds, per part, what NVIDIA's validator would warn about (zero-area faces, edges with more than two faces, non-manifold points, winding) | `mesh.glb`, up/front axes | Measurements, views and mesh warnings |
 | `parts_spec.py` | The geometry spec of several parts: frame, cuts, parts, stand-ins, joints, scale, size checks, all cited (decisions 0023, 0027) | `geometry_spec.json` | A checked spec |
@@ -92,7 +94,7 @@ All in `backend/src/moonwalkers/` (Python 3.12) except the dashboard.
 | `arm_export.py` | Writes an arm's program folder; every joint runs with the same runner, holding and colliding as its twin does | Twin, iRC program | `program.usdc`, `program.xml`, `run_program.py`, `record_joints.py`, `PROGRAM.md` |
 | `compare.py` | Measures a recording against its plan: a drill press's scenario, or an arm's program (each joint against the plan, its top speed, each move's arrival) | Recording CSV, trajectory JSON | A table of measured against planned |
 
-## The agent's 28 MCP tools
+## The agent's 30 MCP tools
 Claude Code calls these through the MCP server (`moonwalkers.mcp`). "Run" is a run folder, the
 job. Read-only tools change nothing.
 
@@ -102,30 +104,32 @@ job. Read-only tools change nothing.
 | 2 | `request_twin` | Get an existing twin without building | Maker and model | The reused version (newest approved, else newest not rejected), and why |
 | 3 | `list_jobs` (read-only) | Find jobs waiting for the agent, such as a dashboard upload | A machine, whether to include finished jobs | Open jobs, newest first, with what each needs next |
 | 4 | `start_run` | Start a job | Maker, model, whether to build a new version | A run id |
-| 5 | `add_input` | Add a machine photo | Run, file, source id, title, date, view, use | The source recorded, with its SHA-256 |
+| 5 | `add_input` | Add a machine photo, or a walkthrough video to take photos from (decision 0042) | Run, file, source id, title, date, view, use | The source recorded, with its SHA-256 |
 | 6 | `set_photo` | Correct a photo before generation: its view, its use, or how the machine is cut out of it (decision 0029) | Run, source id, view, use, cut-out (SAM box and points, crop box, a drawn mask, or `auto`), with polygons and lines to add or remove on top, in order (decision 0041) | The source, and which photos the generator will get |
 | 7 | `preview_cutouts` | See how the generator will cut the machine out of each photo, in seconds, without generating | Run | A PNG sheet of the cut-outs with the edits outlined, and per photo its method, share kept and number of edits; each cut-out as `cutouts/masks/<view>.png` |
-| 8 | `add_reference_source` | Record a document the facts come from | Run, URL, file or "user", title, date | The source recorded |
-| 9 | `identify_machine` | Record the maker and model | Run, maker, model, aliases, citations | The notes so far |
-| 10 | `add_fact` | Record one specification value | Run, key, value, SI unit, original text, citations | The notes so far |
-| 11 | `add_control` | Record how the machine is controlled: a program, a switch, a speed table, the operator's commands; checked at once | Run, kind, spec, joints driven, citations | The notes so far |
-| 12 | `add_issue` | Record a doubt, assumption or disagreement for the reviewer | Run, severity, message, what it concerns | The notes so far |
-| 13 | `correct_issue` | Correct or withdraw one of its issues before the build, when it turned out wrong or went stale (the lab's plan, tool gap 2) | Run, the issue's number, what changes, or withdraw | The notes so far, with the issues numbered |
-| 14 | `generate_geometry` | Turn the photos into a mesh (about a minute on the GPU), or reuse this run's | Run | The mesh, six PNG views, the expected turn |
-| 15 | `inspect_geometry` | Orient and measure the mesh | Run, up and front axes, turn | Sizes, a spindle's axis, warnings, PNG views |
-| 16 | `fit_circles` (read-only) | Find a round part's axis (a column, a quill, a hub, an arm's link at an angle) | Run, axis or direction, slice positions, optionally a box to keep (`within`) | Circle centres and radii, and how round each is |
-| 17 | `add_joint` | One moving part: define the spindle joint | Run, axis, radius, start, method | The spec's status |
-| 18 | `set_scale` | One moving part: scale from the cited centre height | Run, base plane | The spec's status |
-| 19 | `set_spec_frame` | Several parts: the mesh's axes, the origin, the fixed part; for an arm, a stiffer hold and a self-collision check (decision 0032) | Run, axes, origin, fixed part, method; optional `hold_drive`, `self_collision` | The spec's status |
-| 20 | `set_cut_list` | Several parts: the ordered cut shapes | Run, cuts with notes | The spec's status |
-| 21 | `set_spec_part` | Add or replace a part: cut, removed or a labelled stand-in | Run, part | The spec's status |
-| 22 | `set_spec_joint` | Add or replace a joint, with its behaviour (driven, spring return, locked, free, follows) | Run, joint | The spec's status |
-| 23 | `remove_spec_entry` | Take a part or joint out of the spec | Run, which, id | The spec's status |
-| 24 | `set_scale_length` | Scale by any cited length | Run, fact, measured length, how | The spec's status |
-| 25 | `set_size_checks` | Compare more cited lengths with the model | Run, checks | The spec's status |
-| 26 | `preview_twin` | Try the spec without storing anything | Run | Parts, sizes, holes, PNG views to look at, and each part NVIDIA's validator would warn about (zero-area faces, non-manifold points); among the issues, decision 0041's spec warnings (a slab under the twin, shards in a stand-in's way, no size checks) |
-| 27 | `dry_run_twin` | Try the build without storing anything (the lab's plan, tool gap 7) | Run | The build's message, and our and NVIDIA's validators' findings on every file, from a scratch copy of the data folder; the spec warnings (`spec_warnings`), which do not change `clean` |
-| 28 | `submit_twin` | Build and store the twin, or reuse it | Run | The twin version, its files, and the validators' findings |
+| 8 | `preview_video_frames` | See a walkthrough video's frames before choosing photos from it (decision 0042) | Run, video's source id, spacing (1 s), start, end | A contact sheet `frames/<clip>.png`, each tile with its time and sharpness and blurred ones framed in red; per tile the sharpest frame within 0.25 s; the share of the clip's frames that are blurred |
+| 9 | `add_video_frame` | Take one frame of a video as a machine photo (decision 0042) | Run, video, time, view, use, how far to look for a sharper frame (0.25 s) | The frame filed under `inputs/frames/` and added as a photo citing the video and its time; how sharp it is, and how many frames near it were blurred |
+| 10 | `add_reference_source` | Record a document the facts come from | Run, URL, file or "user", title, date | The source recorded |
+| 11 | `identify_machine` | Record the maker and model | Run, maker, model, aliases, citations | The notes so far |
+| 12 | `add_fact` | Record one specification value | Run, key, value, SI unit, original text, citations | The notes so far |
+| 13 | `add_control` | Record how the machine is controlled: a program, a switch, a speed table, the operator's commands; checked at once | Run, kind, spec, joints driven, citations | The notes so far |
+| 14 | `add_issue` | Record a doubt, assumption or disagreement for the reviewer | Run, severity, message, what it concerns | The notes so far |
+| 15 | `correct_issue` | Correct or withdraw one of its issues before the build, when it turned out wrong or went stale (the lab's plan, tool gap 2) | Run, the issue's number, what changes, or withdraw | The notes so far, with the issues numbered |
+| 16 | `generate_geometry` | Turn the photos into a mesh (about a minute on the GPU), or reuse this run's | Run | The mesh, six PNG views, the expected turn |
+| 17 | `inspect_geometry` | Orient and measure the mesh | Run, up and front axes, turn | Sizes, a spindle's axis, warnings, PNG views |
+| 18 | `fit_circles` (read-only) | Find a round part's axis (a column, a quill, a hub, an arm's link at an angle) | Run, axis or direction, slice positions, optionally a box to keep (`within`) | Circle centres and radii, and how round each is |
+| 19 | `add_joint` | One moving part: define the spindle joint | Run, axis, radius, start, method | The spec's status |
+| 20 | `set_scale` | One moving part: scale from the cited centre height | Run, base plane | The spec's status |
+| 21 | `set_spec_frame` | Several parts: the mesh's axes, the origin, the fixed part; for an arm, a stiffer hold and a self-collision check (decision 0032) | Run, axes, origin, fixed part, method; optional `hold_drive`, `self_collision` | The spec's status |
+| 22 | `set_cut_list` | Several parts: the ordered cut shapes | Run, cuts with notes | The spec's status |
+| 23 | `set_spec_part` | Add or replace a part: cut, removed or a labelled stand-in | Run, part | The spec's status |
+| 24 | `set_spec_joint` | Add or replace a joint, with its behaviour (driven, spring return, locked, free, follows) | Run, joint | The spec's status |
+| 25 | `remove_spec_entry` | Take a part or joint out of the spec | Run, which, id | The spec's status |
+| 26 | `set_scale_length` | Scale by any cited length | Run, fact, measured length, how | The spec's status |
+| 27 | `set_size_checks` | Compare more cited lengths with the model | Run, checks | The spec's status |
+| 28 | `preview_twin` | Try the spec without storing anything | Run | Parts, sizes, holes, PNG views to look at, and each part NVIDIA's validator would warn about (zero-area faces, non-manifold points); among the issues, decision 0041's spec warnings (a slab under the twin, shards in a stand-in's way, no size checks) |
+| 29 | `dry_run_twin` | Try the build without storing anything (the lab's plan, tool gap 7) | Run | The build's message, and our and NVIDIA's validators' findings on every file, from a scratch copy of the data folder; the spec warnings (`spec_warnings`), which do not change `clean` |
+| 30 | `submit_twin` | Build and store the twin, or reuse it | Run | The twin version, its files, and the validators' findings |
 
 **How the lab's plan's new tools did** (decisions 0029 and 0030). Two uses: the ReBeL arm's spec,
 set through the MCP tools by the Phase 2 chat (run `igus-rebel6dof02/runs/2026-11-09_run-001`,
@@ -187,6 +191,8 @@ From `backend/` with `uv run python -m ...`; CLAUDE.md lists them all.
 |---|---|---|---|
 | `moonwalkers.pipelines.b build` | Build a run folder | Run folder, reference facts | A twin version and its files |
 | `moonwalkers.pipelines.b cutouts` | Cut the machine out of each fed photo as the generator will, without generating (decision 0029). `--compare <folder>` measures each cut-out against the masks there, named by view (decision 0041) | Run folder | `cutouts/sheet.png`, the cut-outs and `cutouts/masks/`; IoU per compared photo |
+| `moonwalkers.pipelines.b frames` | A video's contact sheet and sharpness table, without a run (decision 0042) | A video, `--out`, `--every`, `--start`, `--end` | `<out>/<clip>.png` and a table of times and sharpness |
+| `moonwalkers.pipelines.b.score` | The scorecard of a built run (decision 0039). `--photos <other run>` fits the twin to that run's fed photos, to compare twins built from different photos on the same ones (decision 0042) | Run folder, the maker's facts, recordings | `<run>/score/SCORE.md` |
 | `moonwalkers.pipelines.b inspect` | Inspect a mesh or try a spec. `--circles-along x\|y\|z` or `DX,DY,DZ` with `--at` fits circles; `--within AXIS LO HI` keeps only the surface in a box | Run folder | Measurements, PNGs |
 | `moonwalkers.pipelines.b dry-run` | Build a run in a scratch copy of the data folder and run both validators | Run folder, reference facts | A scratch build and every file's findings, and the spec warnings; exit 1 unless clean |
 | `moonwalkers.pipelines.b.quotes` | Check quotes against their PDF pages | Reference and spec files | Found or not, per quote |
@@ -202,7 +208,7 @@ From `backend/` with `uv run python -m ...`; CLAUDE.md lists them all.
 | `moonwalkers.contracts.json_schema` | Write the contract's JSON Schema after a contract change | The contract | `pipeline_result.schema.json` |
 | `moonwalkers.api.typescript` | Regenerate the dashboard's types after an API or contract change | The API's schema | `dashboard/src/api/types.gen.ts` |
 | `moonwalkers.api` | Start the API and the dashboard | Data folder | http://127.0.0.1:8000/ |
-| `moonwalkers.mcp` | Start the MCP server by hand (Claude Code normally starts it) | (stdio) | The 28 tools |
+| `moonwalkers.mcp` | Start the MCP server by hand (Claude Code normally starts it) | (stdio) | The 30 tools |
 
 ## Scripts that run inside Isaac Sim
 Pasted into Isaac Sim's Script Editor (`docs/setup/isaac-sim-check.md`).

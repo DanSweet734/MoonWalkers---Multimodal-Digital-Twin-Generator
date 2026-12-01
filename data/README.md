@@ -9,6 +9,8 @@ data/
     haas-ha5c/
       inputs/
         photos/          # machine photos (input type 2); dashboard uploads are <local date>_<name>
+        videos/          # walkthrough videos (MP4, MOV); dashboard uploads as photos
+        frames/<clip>/   # frames taken from a video as photos, <clip>_t<seconds>s.png (0042)
         documents/       # manuals, drawings, brochures (PDF), saved web pages (HTML)
         SOURCES.md       # one line per file: filename, source URL, date retrieved, license note
       runs/
@@ -17,6 +19,7 @@ data/
           reference_facts.json      # the agent's cited reading notes (MCP builds, decision 0013)
           geometry_spec.parts.json  # the spec as the agent sets it: a spindle's joint and scale,
                                     # or a several-part spec's pieces (decision 0028)
+          frames/             # a video's contact sheet <video id>.png and its scan (0042)
           generator/          # job.json, generator.log, result.json, mesh.glb; run.json records the run
           inspect_raw/        # renders of the generated mesh (also inspect_oriented/, preview/;
                               # preview_parts/ for a several-part spec)
@@ -59,6 +62,9 @@ read its stage from the files above (decision 0014, `moonwalkers/workspace/statu
 uploaded in the dashboard is saved under `inputs/photos/` with its `SOURCES.md` line, and starts a
 new run folder. A photo already in any folder under `inputs/photos/` (`photos/manual/` included) is
 not saved again: the job uses the file already there.
+A video uploaded in the dashboard is saved under `inputs/videos/` (at most 1 GB); the agent takes
+frames from it as photos, filed under `inputs/frames/` with their rows in a section of
+`SOURCES.md` of their own (decision 0042).
 
 The generator's environment and weights live outside the repository (`C:\mw-gen` on Daniel's
 machine, `docs/setup/generators.md`). The HA5C's reference facts, short cited quotes, are committed
