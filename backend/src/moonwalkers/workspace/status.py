@@ -248,6 +248,16 @@ def _status(ws: Workspace, run_dir: Path, where: dict[str, Any]) -> RunStatus:
     )
 
 
+def current_mask(run_dir: Path, source_id: str, cutout: Cutout | None) -> Path | None:
+    """The photo's mask from the last cut-out preview, when that preview used the cut-out saved
+    now (``preview`` "current"); else None."""
+    previewed = _previewed_cutouts(run_dir)
+    mask = run_dir / CUTOUTS_DIR / "masks" / f"{source_id}.png"
+    if source_id not in previewed or not mask.is_file():
+        return None
+    return mask if _same_cutout(previewed[source_id], cutout) else None
+
+
 def _previewed_cutouts(run_dir: Path) -> dict[str, dict[str, Any] | None]:
     """The photos the last cut-out preview showed, each with the cut-out it was given (None:
     automatic), from the preview's ``job.json`` (decisions 0029, 0041)."""

@@ -106,6 +106,7 @@ async def test_the_tools_are_listed_with_their_schemas(setup) -> None:
         "preview_cutouts",
         "preview_video_frames",
         "add_video_frame",
+        "track_video_frames",
         "add_reference_source",
         "identify_machine",
         "add_fact",

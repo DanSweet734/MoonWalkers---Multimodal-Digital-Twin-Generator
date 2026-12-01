@@ -5,6 +5,11 @@
     uv run python -m moonwalkers.pipelines.b dry-run RUN --reference FILE
     uv run python -m moonwalkers.pipelines.b frames VIDEO --out DIR [--every S]
                                                      [--start S] [--end S]
+    uv run python -m moonwalkers.pipelines.b track RUN --video SRC
+                                     (--from-photo SRC [--prompt sam|mask]
+                                      | --at S --box X0 Y0 X1 Y1 [--point X Y keep|leave ...])
+                                     [--keep S ...] [--start S] [--end S]
+                                     [--compare DIR] [--out DIR]
     uv run python -m moonwalkers.pipelines.b inspect RUN [--up +y --front +z [--yaw DEG]
                                                           [--circle-x X ...]]
     uv run python -m moonwalkers.pipelines.b inspect RUN --up +y --front +z [--yaw DEG]
@@ -27,9 +32,12 @@ with ``sheet.png`` to look at, in seconds and without generating. ``dry-run`` bu
 in a new scratch copy of the data folder and runs both validators on every file, storing nothing
 for real. ``frames`` shows a video's frames on a contact sheet with each frame's time and
 sharpness (decision 0042; needs ffmpeg), so a person can choose the frames to take as photos
-(the MCP tools ``preview_video_frames`` and ``add_video_frame``). A several-part spec (decisions
-0023 and 0027) is previewed into ``RUN/preview_parts/``: the coloured views of the cuts and the
-parts, each part alone, and the parts drawn over each fed photo, with the scale and the size
+(the MCP tools ``preview_video_frames`` and ``add_video_frame``). ``track`` follows the machine
+through a run's video with SAM 2 from one prompt (decision 0043; the weights in the generator
+folder), into ``RUN/tracks/<video>_<NNN>/``: a mask for each of the run's frames of that video,
+``sheet.png`` and ``track.json``; ``--compare`` prints each mask's IoU. A several-part spec
+(decisions 0023 and 0027) is previewed into ``RUN/preview_parts/``: the coloured views of the cuts
+and the parts, each part alone, and the parts drawn over each fed photo, with the scale and the size
 checks. The generator environment is found through ``--gen-root`` or the
 ``MOONWALKERS_GEN_ROOT`` environment variable (docs/setup/generators.md). The MCP server
 (``moonwalkers.mcp``) offers the same steps as tools.
@@ -167,6 +175,44 @@ def _parser() -> argparse.ArgumentParser:
     frames.add_argument("--start", type=float, default=0.0, help="first time shown, in seconds")
     frames.add_argument("--end", type=float, help="last time shown (default: the video's end)")
     frames.set_defaults(command=_frames)
+
+    track = commands.add_parser(
+        "track", help="follow the machine through a run's video with SAM 2 (decision 0043)"
+    )
+    track.add_argument("run_dir", type=Path, help="data/machines/<machine>/runs/<run>")
+    track.add_argument("--video", required=True, help="the video's source id in the request")
+    track.add_argument(
+        "--from-photo", help="prompt on this photo's frame (a photo taken from the video)"
+    )
+    track.add_argument(
+        "--prompt",
+        choices=("sam", "mask"),
+        default="sam",
+        help="with --from-photo: its SAM box and points, or its mask from a current preview",
+    )
+    track.add_argument("--at", type=float, help="prompt on the frame near this time (seconds)")
+    track.add_argument(
+        "--box", type=float, nargs=4, metavar=("X0", "Y0", "X1", "Y1"), help="fractions"
+    )
+    track.add_argument(
+        "--point",
+        nargs=3,
+        action="append",
+        metavar=("X", "Y", "KEEP"),
+        help="a point in fractions, 'keep' or 'leave'; repeat for more",
+    )
+    track.add_argument(
+        "--keep", type=float, nargs="+", default=[], help="also keep the masks at these times"
+    )
+    track.add_argument("--start", type=float, default=0.0, help="track from this time (s)")
+    track.add_argument("--end", type=float, help="track to this time (default: the end)")
+    track.add_argument(
+        "--compare", type=Path, help="a folder of masks, <name>.png: print each mask's IoU"
+    )
+    track.add_argument("--out", type=Path, help="the track's folder, inside the data folder")
+    track.add_argument("--gen-root", type=Path, help=f"generator folder (default: ${GEN_ROOT_ENV})")
+    track.add_argument("--data", type=Path, help="data folder (default: from the run folder)")
+    track.set_defaults(command=_track)
 
     inspect = commands.add_parser("inspect", help="render and measure the generated mesh")
     inspect.add_argument("run_dir", type=Path)
@@ -327,6 +373,61 @@ def _frames(args: argparse.Namespace) -> int:
         print(f"  #{n:<3} {p.frame.time_s:9.3f} s  {p.share:6.0%}{flag}")
     print(f"ffmpeg: {ff.version}")
     return 0
+
+
+# -------------------------------------------------------------------------------------- track
+def _track(args: argparse.Namespace) -> int:
+    # Imported here: the workspace imports Pipeline B, which imports this module's package.
+    from moonwalkers.generators.sam2_track import Sam2Config
+    from moonwalkers.workspace import Workspace, WorkspaceError
+    from moonwalkers.workspace.track import track_video
+
+    run_dir = args.run_dir.resolve()
+    data_dir = (args.data or _data_dir_of(run_dir)).resolve()
+    points = []
+    for x, y, keep in args.point or []:
+        if keep not in ("keep", "leave"):
+            raise UsageError(f"a point's third value is 'keep' or 'leave', not {keep!r}")
+        points.append({"x": float(x), "y": float(y), "keep": keep == "keep"})
+    try:
+        done = track_video(
+            Workspace(data_dir),
+            run_dir,
+            args.video,
+            Sam2Config.under(_gen_root(args)),
+            from_photo=args.from_photo,
+            prompt=args.prompt,
+            at_s=args.at,
+            box=tuple(args.box) if args.box else None,
+            points=points,
+            keep_times=args.keep,
+            start_s=args.start,
+            end_s=args.end,
+            compare=args.compare.resolve() if args.compare else None,
+            out=args.out,
+        )
+    except WorkspaceError as exc:
+        raise UsageError(str(exc)) from exc
+    print(format_track(done.record, done.folder, done.sheet))
+    return 0
+
+
+def format_track(record: dict, folder: Path, sheet: Path) -> str:
+    prompt = record["prompt"]
+    lines = [
+        (
+            f"tracked {record['frames_tracked']} frames in {record['seconds']:.1f} s "
+            f"(peak GPU {record['peak_vram_allocated_gb']} GB) from a {prompt['kind']} prompt "
+            f"at {prompt['time_s']:.3f} s; {folder}"
+        ),
+        f"look at {sheet}",
+    ]
+    for name, k in record["kept"].items():
+        iou = f", IoU {k['iou']:.3f}" if "iou" in k else ""
+        lines.append(f"  {name} ({k['time_s']:.3f} s): {k['kept_share']:.1%} kept{iou}")
+    if record["left_out_of_span"]:
+        lines.append(f"  outside the span, not kept: {', '.join(record['left_out_of_span'])}")
+    return "\n".join(lines)
 
 
 # ------------------------------------------------------------------------------------ dry run

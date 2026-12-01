@@ -12,6 +12,7 @@ readable message. The agent's procedure is in ``docs/agent-procedure.md``.
 """
 
 import argparse
+import json
 import os
 import threading
 from collections.abc import Callable, Iterator, Mapping, Sequence
@@ -51,6 +52,7 @@ from moonwalkers.generators.hunyuan3d import (
     Hunyuan3DConfig,
     Hunyuan3DGenerator,
 )
+from moonwalkers.generators.sam2_track import Sam2Config
 from moonwalkers.kb import (
     JsonKnowledgeBase,
     KnowledgeBase,
@@ -60,6 +62,7 @@ from moonwalkers.kb import (
 )
 from moonwalkers.orchestrator import (
     Cutout,
+    CutoutPoint,
     InputPhoto,
     JobRequest,
     MachineHint,
@@ -123,6 +126,7 @@ from moonwalkers.workspace import (
     sha256_of,
     video_suffix,
 )
+from moonwalkers.workspace.track import track_video, use_tracked_masks
 from moonwalkers.workspace.video import add_video_frame as take_video_frame
 from moonwalkers.workspace.video import preview_video_frames as video_sheet
 
@@ -155,6 +159,8 @@ from .reports import (
     SpecStatus,
     SubmitReport,
     TipSlabReport,
+    TrackedMask,
+    TrackReport,
     TwinSummary,
 )
 
@@ -168,7 +174,8 @@ fact cited. Follow docs/agent-procedure.md. The usual order is:
   list_jobs finds it, and you continue it from add_reference_source;
 - a video (decision 0042): add_input with input_type walkthrough_video (or a dashboard upload),
   preview_video_frames (open its sheet), then add_video_frame for each view: the frame becomes
-  a machine photo, and everything after treats it as one;
+  a machine photo, and everything after treats it as one; track_video_frames (decision 0043)
+  carries one photo's cut-out (or a SAM box) to the video's other frames;
 - preview_cutouts (open its sheet): where a photo's cut-out keeps what stands in front of the
   machine or loses part of it, give it a cutout with set_photo (decision 0029), which also
   corrects a view or use;
@@ -232,15 +239,28 @@ def default_generator() -> ImageTo3DGenerator:
     )
 
 
+def default_tracker() -> Sam2Config:
+    """SAM 2 in the generator's environment (decision 0043), from ``MOONWALKERS_GEN_ROOT``."""
+    root = os.environ.get(GEN_ROOT_ENV, "").strip()
+    if not root:
+        raise GeneratorError(
+            f"SAM 2 runs in the generator's environment: set {GEN_ROOT_ENV} for the MCP server "
+            "(docs/setup/generators.md, 'SAM 2 for tracking across a video')"
+        )
+    return Sam2Config.under(Path(root))
+
+
 def create_server(
     workspace: Workspace,
     generator_factory: Callable[[], ImageTo3DGenerator] = default_generator,
     kb: KnowledgeBase | None = None,
     clock: Clock = utc_now,
     pipelines: Mapping[PipelineId, Pipeline] | None = None,
+    tracker_factory: Callable[[], Sam2Config] = default_tracker,
 ) -> MCPServer:
     """The server, with every tool bound to one data folder and knowledge base. ``pipelines``
-    are the input pipelines that are in besides B (default: ``default_pipelines()``)."""
+    are the input pipelines that are in besides B (default: ``default_pipelines()``).
+    ``tracker_factory`` gives SAM 2's settings for ``track_video_frames``."""
     ws = workspace
     data_dir = Path(ws.data_dir).resolve()
     kb = kb or JsonKnowledgeBase(data_dir / "kb")
@@ -658,6 +678,83 @@ def create_server(
                 already_filed=done.saved.already_saved,
                 inputs=[s.source_id for s in done.request.sources],
                 generator_input=generator_input(plan),
+            )
+
+    @server.tool(annotations=LOCAL_WRITE)
+    def track_video_frames(
+        run: str,
+        video: str,
+        from_photo: str | None = None,
+        prompt: Literal["sam", "mask"] = "sam",
+        at_s: float | None = None,
+        box: list[float] | None = None,
+        points: list[CutoutPoint] | None = None,
+        start_s: float = 0.0,
+        end_s: float | None = None,
+        use_for_photos: list[str] | None = None,
+    ) -> TrackReport:
+        """Follow the machine through the run's video with SAM 2 from one prompt (decision
+        0043; about 90 s for a 30 s 4K clip, on the GPU). The prompt is either from_photo, a
+        photo of the run taken from this video, with prompt "mask" (its cut-out as the last
+        preview_cutouts made it, edits included: the best prompt, measured at IoU 0.88-0.95
+        on the TM-1's other frames) or prompt "sam" (its SAM box and points, edits left out);
+        or at_s with a box [x0, y0, x1, y1] and points, fractions of the upright frame as in a
+        cutout. A mask is kept for every photo of the run taken from this video (named by its
+        source id). use_for_photos: those photos' cut-outs become the tracked mask (method
+        "mask"; their own cut-outs and edits are replaced), so give them after you have checked
+        the sheet. Writes <run>/tracks/<video>_<NNN>/, never overwritten. Then preview_cutouts:
+        a tracked mask can keep something that stands in front of the machine (a sign panel did
+        on the TM-1): draw a remove edit on it with set_photo, or ask the user to."""
+        with guarded():
+            run_dir = ws.run_dir(run)
+            done = track_video(
+                ws,
+                run_dir,
+                video,
+                tracker_factory(),
+                from_photo=from_photo,
+                prompt=prompt,
+                at_s=at_s,
+                box=tuple(box) if box is not None else None,  # type: ignore[arg-type]
+                points=[p.model_dump(mode="json") for p in points or []],
+                start_s=start_s,
+                end_s=end_s,
+            )
+            used = list(use_for_photos or [])
+            if used:
+                use_tracked_masks(ws, run_dir, done, used)
+            frames = {
+                f["pts"]: f
+                for f in json.loads((done.folder / "frames.json").read_text(encoding="utf-8"))
+            }
+            masks = [
+                TrackedMask(
+                    name=name,
+                    time_s=round(k["time_s"], 3),
+                    mask=k["mask"],
+                    kept_share=k["kept_share"],
+                    edges=frames.get(k["pts"], {}).get("edges", []),
+                    used_for_photo=name in used,
+                )
+                for name, k in done.kept.items()
+            ]
+            where = done.record["prompt"]
+            return TrackReport(
+                run=run,
+                video=video,
+                folder=ws.relative(done.folder),
+                sheet=str(done.sheet),
+                prompt=f"{where['kind']} at {where['time_s']:.3f} s"
+                + (f" (photo {from_photo})" if from_photo else ""),
+                frames_tracked=done.record["frames_tracked"],
+                seconds=done.record["seconds"],
+                masks=masks,
+                note=(
+                    f"{len(used)} photo(s) now cut out by the tracked mask; preview_cutouts next."
+                    if used
+                    else "Open the sheet; then use_for_photos (or set_photo with method 'mask' "
+                    "and a mask above) for the photos whose tracked mask is right."
+                ),
             )
 
     # -------------------------------------------------------------------- reading notes
