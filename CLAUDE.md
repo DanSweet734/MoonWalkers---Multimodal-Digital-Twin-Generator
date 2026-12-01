@@ -7,7 +7,7 @@ catalogs) into **functional digital twins** exported as OpenUSD (`.usd`) for NVI
 Dr. Thomas Lu). Full background: `docs/research/project-context.md` (read sections as needed, don't load it all).
 
 ## Current phase: the video plan, Phase 4 (b) - SAM 2 tracking across frames (starting 2026-11-30)
-**`haas/tm1@v9` is built; Daniel's Isaac Sim check met levels 1-3; his dashboard review and PR #45's merge word wait** (branch
+**`haas/tm1@v9` is done: levels 1-3 met (Daniel's Isaac Sim check), approved by Daniel in the dashboard ("Best one yet for video and image inputs"), so requests reuse it; PR #45 merged on his word (2026-11-30)** (branch
 `feat/tm1-v9-carousel-shield`; run `2026-11-30_run-004`, `part_cutting/2026-11-30_spec/
 compose_v9.py`; his word: "let's go your recommendation"): v8 with only the carousel's shield
 fixed. v8's generated drum is kept on the frame by a first cut (radius 0.188 about (0.245,

@@ -908,7 +908,9 @@ Run `2026-11-30_run-004`, set up by
   good". The recordings: at rest the head holds at -0.0135 mm and nothing else moves; each axis
   reaches its end within 0.003 mm at 84.67 mm/s (as v8); O40001's tool tip stays within 0.014 mm
   of the path while cutting (0.017 mm at most over the program), every block within 0.01 s of
-  plan. Details: the run's `RUN.md`. His review in the dashboard is separate.
+  plan. Details: the run's `RUN.md`.
+- **Approved by Daniel in the dashboard (2026-11-30):** "Best one yet for video and image
+  inputs". Requests reuse v9. PR #45 merged on his word the same day.
 
 ### The tracked cut-outs' trial (2026-11-30, after v9)
 Can one finished cut-out, carried by SAM 2 to the clip's other frames, stand in for touching up
@@ -943,7 +945,6 @@ against mesh (v8's scorecard, 0.745, 0.804 and 0.793, was of the whole twin with
 fresh frames used tracked cut-outs."
 
 **For the next phase:**
-- **v9:** Daniel's review in the dashboard.
 - **The next TM-1 build from fresh frames:** its cut-outs tracked from one finished cut-out
   (Daniel, 2026-11-30); `pick_video_frames` may propose the frames.
 - **Still open:** the runner's stale callback id; the hold check; the orthographic overlay
