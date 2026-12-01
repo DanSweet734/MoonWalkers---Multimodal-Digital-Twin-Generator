@@ -7,7 +7,7 @@ catalogs) into **functional digital twins** exported as OpenUSD (`.usd`) for NVI
 Dr. Thomas Lu). Full background: `docs/research/project-context.md` (read sections as needed, don't load it all).
 
 ## Current phase: the video plan, Phase 4 (b) - SAM 2 tracking across frames (starting 2026-11-30)
-**`haas/tm1@v9` is built, waiting for Daniel's Isaac Sim check and review** (branch
+**`haas/tm1@v9` is built; Daniel's Isaac Sim check met levels 1-3; his dashboard review and PR #45's merge word wait** (branch
 `feat/tm1-v9-carousel-shield`; run `2026-11-30_run-004`, `part_cutting/2026-11-30_spec/
 compose_v9.py`; his word: "let's go your recommendation"): v8 with only the carousel's shield
 fixed. v8's generated drum is kept on the frame by a first cut (radius 0.188 about (0.245,
@@ -17,7 +17,9 @@ fixed. v8's generated drum is kept on the frame by a first cut (radius 0.188 abo
 `RUN.md`, "For Daniel's check". The tracked cut-outs' trial (his word: "after v9") is done, in
 `data/scratch/2026-11-30_tracked-trial/`: one of his cut-outs carried by SAM 2 to the other two
 frames gave meshes matching v3's photos at mean IoU 0.763-0.775, v8's mesh 0.754 (one
-generation each; the video plan, "The tracked cut-outs' trial").
+generation each; the video plan, "The tracked cut-outs' trial"). Daniel: the next TM-1 build
+from fresh frames uses tracked cut-outs. v9's check: at rest the head holds at -0.0135 mm;
+O40001's tip within 0.014 mm of the path while cutting (the run's `RUN.md`).
 **Frame picking from a track (0043's 6(c)) is done** (PR #44 merged on Daniel's word,
 2026-11-30): tracks record each frame's border share; `... pipelines.b pick-frames` and the MCP
 tool `pick_video_frames` (32 tools) propose one sharp frame per window of time, least border

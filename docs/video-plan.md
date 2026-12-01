@@ -902,8 +902,13 @@ Run `2026-11-30_run-004`, set up by
   validators clean on all five files. The carousel render
   (`data/scratch/2026-11-30_v7-mesh/carousel_2026-11-30_run-004.png`) shows the drum with the
   stand-in's holders under its rim, as photo `20261105_134300` shows them.
-- **Waiting:** Daniel's Isaac Sim check (the run's `RUN.md`, "For Daniel's check": v8's steps
-  and the carousel turning under the drum) and his review in the dashboard.
+- **Daniel's Isaac Sim check (2026-11-30): levels 1, 2 and 3 met.** His words: `twin.usdc`
+  "looked good overall, on play nothing moved as hoped, no floating pieces"; `checks/slide.usdc`
+  "the animation played normally and no abnormalities were seen"; the program "also looked
+  good". The recordings: at rest the head holds at -0.0135 mm and nothing else moves; each axis
+  reaches its end within 0.003 mm at 84.67 mm/s (as v8); O40001's tool tip stays within 0.014 mm
+  of the path while cutting (0.017 mm at most over the program), every block within 0.01 s of
+  plan. Details: the run's `RUN.md`. His review in the dashboard is separate.
 
 ### The tracked cut-outs' trial (2026-11-30, after v9)
 Can one finished cut-out, carried by SAM 2 to the clip's other frames, stand in for touching up
@@ -934,10 +939,13 @@ against mesh (v8's scorecard, 0.745, 0.804 and 0.793, was of the whole twin with
   touching up the others. A twin built from a trial mesh would need its own cut list (its
   shapes differ from v8's); none was built.
 
+**Daniel's answer on the trial (2026-11-30):** "yes I think the next TM-1 build should be from
+fresh frames used tracked cut-outs."
+
 **For the next phase:**
-- **v9:** Daniel's check and review.
-- **The trial:** Daniel's call whether the next TM-1 build from fresh frames uses tracked
-  cut-outs (the procedure already offers them).
+- **v9:** Daniel's review in the dashboard.
+- **The next TM-1 build from fresh frames:** its cut-outs tracked from one finished cut-out
+  (Daniel, 2026-11-30); `pick_video_frames` may propose the frames.
 - **Still open:** the runner's stale callback id; the hold check; the orthographic overlay
   cameras (Phase 3's list).
 
