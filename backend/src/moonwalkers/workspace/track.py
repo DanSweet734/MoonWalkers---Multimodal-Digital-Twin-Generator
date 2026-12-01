@@ -26,12 +26,21 @@ from moonwalkers.orchestrator import Cutout, JobRequest
 from moonwalkers.video import (
     SHARPEST_WITHIN_S,
     FFmpeg,
+    Tile,
+    contact_sheet,
     find_ffmpeg,
     pick,
     probe,
     scan_video,
+    thumbnails,
 )
 from moonwalkers.video.frames import FrameScan, ScanFrame
+from moonwalkers.video.mask_picks import (
+    DEFAULT_COUNT,
+    MaskPick,
+    load_tracked_frames,
+    pick_by_masks,
+)
 
 from .runs import Workspace, WorkspaceError, sha256_of
 from .status import current_mask
@@ -41,6 +50,7 @@ TRACKS_DIR = "tracks"
 TRACK_RECORD = "track.json"
 DECODE_WIDTH = 1024  # [INFERENCE] SAM 2 sees 1024 x 1024; the frame is decoded no wider
 DEFAULT_MIN_PIECE = 0.02  # a cut-out's default (decision 0029)
+PICK_THUMB_WIDTH = 360  # [INFERENCE] a few portrait 4K frames side by side, still readable
 PromptKind = Literal["sam", "mask"]
 
 
@@ -260,6 +270,90 @@ def use_tracked_masks(ws: Workspace, run_dir: Path, track: Track, photos: list[s
         )
         request = ws.set_photo(run_dir, source_id, photo.model_copy(update={"cutout": cutout}))
     return request
+
+
+@dataclass(frozen=True)
+class FramePicks:
+    track: Path  # the track's folder
+    picks: list[MaskPick]
+    sheet: Path | None  # None when no window gave a frame
+    frames_tracked: int
+
+
+def find_track(run_dir: Path, video_id: str, track: str | None = None) -> Path:
+    """The track's folder: ``<run>/tracks/<track>``, or the video's newest when none is named."""
+    base = run_dir / TRACKS_DIR
+    if track is not None:
+        folder = base / track
+        if not (folder / TRACK_RECORD).is_file():
+            raise WorkspaceError(f"the run has no track {track!r} (in {base})")
+        made_from = json.loads((folder / TRACK_RECORD).read_text(encoding="utf-8"))
+        if made_from["video"]["source_id"] != video_id:
+            raise WorkspaceError(
+                f"the track {track!r} is of the video {made_from['video']['source_id']!r}, "
+                f"not {video_id!r}"
+            )
+        return folder
+    found = sorted(
+        p
+        for p in base.glob(f"{video_id}_*")
+        if p.name[len(video_id) + 1 :].isdigit() and (p / TRACK_RECORD).is_file()
+    )
+    if not found:
+        raise WorkspaceError(
+            f"the run has no track of the video {video_id!r}: make one with track_video_frames "
+            "(a box on the frame where the machine stands clearest is enough)"
+        )
+    return found[-1]
+
+
+def pick_track_frames(
+    ws: Workspace,
+    run_dir: Path,
+    video_id: str,
+    *,
+    track: str | None = None,
+    count: int = DEFAULT_COUNT,
+    start_s: float | None = None,
+    end_s: float | None = None,
+    ff: FFmpeg | None = None,
+) -> FramePicks:
+    """Propose ``count`` frames of the video from a track's masks (decision 0043, 6(c);
+    ``video.mask_picks``), with a sheet of them in ``<run>/frames/<video id>_picks.png``
+    (overwritten freely, as the frame previews are). Nothing is added to the request: the
+    picks are taken with ``add_video_frame`` once their views are named and reviewed."""
+    folder = find_track(run_dir, video_id, track)
+    video, path = run_video(ws, run_dir, video_id)
+    ff = ff or find_ffmpeg()
+    sha = video.sha256 or sha256_of(path)
+    record = json.loads((folder / TRACK_RECORD).read_text(encoding="utf-8"))
+    if record["video"]["sha256"] != sha:
+        raise WorkspaceError(f"the track {folder.name!r} was made from another copy of the video")
+    out = run_dir / FRAMES_PREVIEW_DIR
+    scan = scan_video(ff, path, sha, out / f"{video_id}.scan.json")
+    tracked = load_tracked_frames(folder / "frames.json")
+    try:
+        picks = pick_by_masks(tracked, scan, count, start_s, end_s)
+    except ValueError as exc:
+        raise WorkspaceError(str(exc)) from exc
+    chosen = [p for p in picks if p.frame is not None]
+    sheet = None
+    if chosen:
+        info = probe(ff, path)
+        images = thumbnails(ff, path, info, [p.frame.pts for p in chosen], PICK_THUMB_WIDTH)  # type: ignore[union-attr]
+        tiles = []
+        for n, p in enumerate(chosen, start=1):
+            f = p.frame
+            assert f is not None
+            border = "" if f.border is None else f" B{f.border * 100:.0f}%"
+            lines = (f"#{n} {f.time_s:.2f}s", f"{f.share * 100:.0f}%{border}")
+            tiles.append(Tile(images[f.pts], lines))
+        sheet = out / f"{video_id}_picks.png"
+        out.mkdir(parents=True, exist_ok=True)
+        from moonwalkers.pipelines.b.mesh_tools import write_png  # the backend's PNG writer
+
+        write_png(sheet, contact_sheet(tiles, len(tiles)))
+    return FramePicks(folder, picks, sheet, len(tracked))
 
 
 def _where(ws: Workspace, path: str) -> str:

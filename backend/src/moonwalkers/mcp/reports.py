@@ -174,6 +174,34 @@ class TrackReport(BaseModel):
     note: str
 
 
+class PickedFrame(BaseModel):
+    tile: int | None = Field(description="its tile on the sheet, from 1; None when no frame")
+    window_s: list[float] = Field(description="the window of time it was picked from")
+    time_s: float | None = Field(description="the frame's time: add_video_frame's time_s")
+    share_pct: float | None = Field(description="share of the frame the tracked mask covers")
+    border_pct: float | None = Field(
+        description="share of the frame's border the mask covers ('B' on the sheet): above 0, "
+        "part of the machine runs off the frame"
+    )
+    edges: list[str] = Field(description="frame edges the mask reaches")
+    sharpness_pct: float | None = Field(description="sharpness, as a share of the clip's median")
+    whole: bool = Field(description="the mask reaches no edge: the whole machine is in frame")
+    reason: str = Field(description="why the window gave no frame, when it gave none")
+
+
+class FramePicksReport(BaseModel):
+    run: str
+    video: str
+    track: str = Field(description="the track the picks were read from")
+    sheet: str | None = Field(
+        description="PNG: the picked frames, labelled '#n time', the share covered and 'B' the "
+        "border share (above 0, the machine runs off the frame there). Open it"
+    )
+    frames_tracked: int
+    picks: list[PickedFrame]
+    note: str
+
+
 class NumberedIssue(BaseModel):
     number: int = Field(description="its place in the notes, from 1: correct_issue's `number`")
     severity: str

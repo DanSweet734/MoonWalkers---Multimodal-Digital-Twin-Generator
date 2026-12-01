@@ -10,6 +10,8 @@
                                       | --at S --box X0 Y0 X1 Y1 [--point X Y keep|leave ...])
                                      [--keep S ...] [--start S] [--end S]
                                      [--compare DIR] [--out DIR]
+    uv run python -m moonwalkers.pipelines.b pick-frames RUN --video SRC [--track NAME]
+                                     [--count N] [--start S] [--end S]
     uv run python -m moonwalkers.pipelines.b inspect RUN [--up +y --front +z [--yaw DEG]
                                                           [--circle-x X ...]]
     uv run python -m moonwalkers.pipelines.b inspect RUN --up +y --front +z [--yaw DEG]
@@ -35,12 +37,13 @@ sharpness (decision 0042; needs ffmpeg), so a person can choose the frames to ta
 (the MCP tools ``preview_video_frames`` and ``add_video_frame``). ``track`` follows the machine
 through a run's video with SAM 2 from one prompt (decision 0043; the weights in the generator
 folder), into ``RUN/tracks/<video>_<NNN>/``: a mask for each of the run's frames of that video,
-``sheet.png`` and ``track.json``; ``--compare`` prints each mask's IoU. A several-part spec
-(decisions 0023 and 0027) is previewed into ``RUN/preview_parts/``: the coloured views of the cuts
-and the parts, each part alone, and the parts drawn over each fed photo, with the scale and the size
-checks. The generator environment is found through ``--gen-root`` or the
-``MOONWALKERS_GEN_ROOT`` environment variable (docs/setup/generators.md). The MCP server
-(``moonwalkers.mcp``) offers the same steps as tools.
+``sheet.png`` and ``track.json``; ``--compare`` prints each mask's IoU. ``pick-frames`` proposes
+frames from a track's masks (decision 0043, 6(c)), with a sheet in ``RUN/frames/``. A
+several-part spec (decisions 0023 and 0027) is previewed into ``RUN/preview_parts/``: the
+coloured views of the cuts and the parts, each part alone, and the parts drawn over each fed
+photo, with the scale and the size checks. The generator environment is found through
+``--gen-root`` or the ``MOONWALKERS_GEN_ROOT`` environment variable
+(docs/setup/generators.md). The MCP server (``moonwalkers.mcp``) offers the same steps as tools.
 """
 
 from __future__ import annotations
@@ -213,6 +216,18 @@ def _parser() -> argparse.ArgumentParser:
     track.add_argument("--gen-root", type=Path, help=f"generator folder (default: ${GEN_ROOT_ENV})")
     track.add_argument("--data", type=Path, help="data folder (default: from the run folder)")
     track.set_defaults(command=_track)
+
+    picks = commands.add_parser(
+        "pick-frames", help="propose a video's frames from a SAM 2 track (decision 0043, 6(c))"
+    )
+    picks.add_argument("run_dir", type=Path, help="data/machines/<machine>/runs/<run>")
+    picks.add_argument("--video", required=True, help="the video's source id in the request")
+    picks.add_argument("--track", help="a folder under RUN/tracks/ (default: the video's newest)")
+    picks.add_argument("--count", type=int, default=4, help="how many frames (windows of time)")
+    picks.add_argument("--start", type=float, help="pick from this time (s)")
+    picks.add_argument("--end", type=float, help="pick to this time (s)")
+    picks.add_argument("--data", type=Path, help="data folder (default: from the run folder)")
+    picks.set_defaults(command=_pick_frames)
 
     inspect = commands.add_parser("inspect", help="render and measure the generated mesh")
     inspect.add_argument("run_dir", type=Path)
@@ -428,6 +443,44 @@ def format_track(record: dict, folder: Path, sheet: Path) -> str:
     if record["left_out_of_span"]:
         lines.append(f"  outside the span, not kept: {', '.join(record['left_out_of_span'])}")
     return "\n".join(lines)
+
+
+def _pick_frames(args: argparse.Namespace) -> int:
+    from moonwalkers.workspace import Workspace, WorkspaceError
+    from moonwalkers.workspace.track import pick_track_frames
+
+    run_dir = args.run_dir.resolve()
+    data_dir = (args.data or _data_dir_of(run_dir)).resolve()
+    try:
+        done = pick_track_frames(
+            Workspace(data_dir),
+            run_dir,
+            args.video,
+            track=args.track,
+            count=args.count,
+            start_s=args.start,
+            end_s=args.end,
+        )
+    except WorkspaceError as exc:
+        raise UsageError(str(exc)) from exc
+    lines = [f"from {done.track} ({done.frames_tracked} frames tracked)"]
+    for n, p in enumerate(done.picks, start=1):
+        window = f"{p.window[0]:.1f}-{p.window[1]:.1f} s"
+        f = p.frame
+        if f is None:
+            lines.append(f"  {n}. {window}: none ({p.reason})")
+            continue
+        border = "" if f.border is None else f", border {f.border:.1%}"
+        edges = ", ".join(f.edges) or "none"
+        lines.append(
+            f"  {n}. {window}: {f.time_s:.3f} s, share {f.share:.1%}{border}, edges {edges}, "
+            f"sharpness {p.sharpness_share:.0%} ({p.whole_candidates} of {p.candidates} "
+            "usable frames hold the whole machine)"
+        )
+    if done.sheet is not None:
+        lines.append(f"look at {done.sheet}")
+    print("\n".join(lines))
+    return 0
 
 
 # ------------------------------------------------------------------------------------ dry run

@@ -22,7 +22,13 @@ from moonwalkers.generators.sam2_track import DEFAULT_SCRIPT, Sam2Config, run_tr
 from moonwalkers.orchestrator import Cutout
 from moonwalkers.workspace import Workspace, WorkspaceError
 from moonwalkers.workspace import track as track_module
-from moonwalkers.workspace.track import next_track_dir, time_name, track_video, use_tracked_masks
+from moonwalkers.workspace.track import (
+    next_track_dir,
+    pick_track_frames,
+    time_name,
+    track_video,
+    use_tracked_masks,
+)
 from moonwalkers.workspace.video import add_video_frame
 
 FAKE_JOB = Path(__file__).parent / "fixtures" / "fake_track_job.py"
@@ -64,10 +70,14 @@ def test_coverage_says_how_much_of_the_frame_and_which_edges() -> None:
     job = job_script()
     mask = np.zeros((100, 50), dtype=bool)
     mask[20:80, 10:40] = True
-    assert job.coverage(mask) == {"share": 0.36, "edges": []}
+    assert job.coverage(mask) == {"share": 0.36, "edges": [], "border": 0.0}
     mask[20:80, 0:5] = True  # reaches the left side
     mask[99, 20] = True  # and the bottom
-    assert job.coverage(mask)["edges"] == ["bottom", "left"]
+    found = job.coverage(mask)
+    assert found["edges"] == ["bottom", "left"]
+    # the border is 1 pixel wide (1% of 100 and of 50): 100 + 100 + 48 + 48 pixels; the mask
+    # covers 60 of the left column and 1 of the bottom row
+    assert found["border"] == round(61 / 296, 4)
 
 
 def test_pruning_drops_only_what_the_model_will_not_read_again() -> None:
@@ -295,6 +305,53 @@ def test_tracked_masks_become_the_photos_cut_outs(video_run, fake_sam2) -> None:
         use_tracked_masks(ws, run_dir, done, ["src-later"])
 
 
+# ------------------------------------------------------------- frames picked by a track
+def tracked_rows(run_dir: Path, best: int) -> list[dict[str, Any]]:
+    """frames.json rows for every frame of the test clip: frame ``best`` holds the whole
+    machine, the rest run off the right edge by a tenth of the border."""
+    scan = json.loads((run_dir / "frames" / "src-video.scan.json").read_text())
+    return [
+        {
+            "pts": pts,
+            "time_s": t,
+            "share": 0.4,
+            "edges": [] if n == best else ["right"],
+            "border": 0.0 if n == best else 0.1,
+        }
+        for n, (pts, t, _) in enumerate(scan["frames"])
+    ]
+
+
+def test_frames_are_picked_from_the_newest_track_with_a_sheet(video_run, fake_sam2) -> None:
+    ws, run_dir = video_run
+    old = track_video(ws, run_dir, "src-video", fake_sam2, at_s=0.5, box=(0, 0, 1, 1))
+    new = track_video(ws, run_dir, "src-video", fake_sam2, at_s=0.5, box=(0, 0, 1, 1))
+    (old.folder / "frames.json").write_text(json.dumps(tracked_rows(run_dir, 2)))
+    (new.folder / "frames.json").write_text(json.dumps(tracked_rows(run_dir, 7)))
+    done = pick_track_frames(ws, run_dir, "src-video", count=2)
+    assert done.track == new.folder and done.frames_tracked == 10
+    assert [p.whole for p in done.picks] == [False, True]
+    assert done.picks[1].frame is not None and done.picks[1].frame.border == 0.0
+    assert done.sheet == run_dir / "frames" / "src-video_picks.png"
+    assert done.sheet.read_bytes()[1:4] == b"PNG"
+    named = pick_track_frames(ws, run_dir, "src-video", track=old.folder.name, count=1)
+    assert named.track == old.folder and named.picks[0].whole
+    assert not ws.request(run_dir).photos  # nothing is added
+
+
+def test_picking_is_refused_without_a_track_of_that_video(video_run, fake_sam2) -> None:
+    ws, run_dir = video_run
+    with pytest.raises(WorkspaceError, match="no track of the video"):
+        pick_track_frames(ws, run_dir, "src-video")
+    done = track_video(ws, run_dir, "src-video", fake_sam2, at_s=0.5, box=(0, 0, 1, 1))
+    with pytest.raises(WorkspaceError, match="no track 'src-video_009'"):
+        pick_track_frames(ws, run_dir, "src-video", track="src-video_009")
+    with pytest.raises(WorkspaceError, match="is of the video 'src-video', not 'src-other'"):
+        pick_track_frames(ws, run_dir, "src-other", track=done.folder.name)
+    with pytest.raises(WorkspaceError, match="no frames in the span"):
+        pick_track_frames(ws, run_dir, "src-video")  # the fake track's frames.json is empty
+
+
 @pytest.fixture
 def anyio_backend() -> str:
     return "asyncio"
@@ -332,6 +389,33 @@ async def test_the_agent_tracks_and_uses_the_masks(video_run, fake_sam2, fake_ge
         )
         assert refused.is_error and "with a box" in refused.content[0].text  # type: ignore[union-attr]
     assert ws.request(run_dir).photos[sid].cutout.method == "mask"  # type: ignore[union-attr]
+
+
+@pytest.mark.anyio
+async def test_the_agent_is_offered_frames_picked_by_a_track(
+    video_run, fake_sam2, fake_generator
+) -> None:
+    from mcp import Client
+
+    from moonwalkers.mcp import create_server
+
+    ws, run_dir = video_run
+    done = track_video(ws, run_dir, "src-video", fake_sam2, at_s=0.5, box=(0, 0, 1, 1))
+    (done.folder / "frames.json").write_text(json.dumps(tracked_rows(run_dir, 4)))
+    generator = fake_generator()
+    server = create_server(ws, lambda: generator, tracker_factory=lambda: fake_sam2)
+    async with Client(server) as client:
+        result = await client.call_tool(
+            "pick_video_frames", {"run": ws.relative(run_dir), "video": "src-video", "count": 1}
+        )
+        assert not result.is_error, result.content
+        report = result.structured_content
+    assert report is not None and report["track"].endswith("tracks/src-video_001")
+    pick = report["picks"][0]
+    assert pick["tile"] == 1 and pick["whole"] and pick["border_pct"] == 0.0
+    assert pick["edges"] == [] and pick["time_s"] is not None
+    assert report["sheet"].endswith("src-video_picks.png")
+    assert "add_video_frame" in report["note"]
 
 
 def test_without_the_generator_folder_the_tracker_says_how_to_set_it(monkeypatch) -> None:
