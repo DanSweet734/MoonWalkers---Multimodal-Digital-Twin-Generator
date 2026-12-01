@@ -122,6 +122,70 @@ Decision 0042; the runs' `RUN.md` files (`data/machines/haas-tm1/runs/2026-11-30
   until the whole machine is in the frame; pause a second at each corner; film the back where
   the aisle allows.
 
+## Update, 2026-11-30: SAM 2 for route B, read before installing (video plan, Phase 4)
+Read by Claude Code on 2026-11-30 (pages accessed that day) for decision 0043. Nothing installed
+or downloaded.
+- **Versions.** Meta's repository [facebookresearch/sam2](https://github.com/facebookresearch/sam2):
+  "09/30/2024 -- SAM 2.1 Developer Suite (new checkpoints, training code, web demo) is released";
+  its checkpoint table says "released on September 29, 2024". The last entry of
+  [RELEASE_NOTES.md](https://raw.githubusercontent.com/facebookresearch/sam2/main/RELEASE_NOTES.md)
+  is "12/11/2024 -- full model compilation for a major VOS speedup and a new `SAM2VideoPredictor`".
+  No later release is listed. The PyPI name `sam2` (1.1.0, Dec 21, 2024) is a third party's upload,
+  not Meta's ([pypi.org/project/sam2](https://pypi.org/project/sam2/)); Meta's `setup.py` names the
+  package `SAM-2`, version 1.0, installed from the repository.
+- **Requirements** (README, [INSTALL.md](https://raw.githubusercontent.com/facebookresearch/sam2/main/INSTALL.md),
+  [setup.py](https://raw.githubusercontent.com/facebookresearch/sam2/main/setup.py)): "`python>=3.10`,
+  as well as `torch>=2.5.1` and `torchvision>=0.20.1`"; `install_requires` also `numpy>=1.24.4`,
+  `tqdm>=4.66.1`, `hydra-core>=1.3.2`, `iopath>=0.1.10`, `pillow>=9.4.0`.
+- **Windows:** "If you are installing on Windows, it's strongly recommended to use Windows
+  Subsystem for Linux (WSL) with Ubuntu." The CUDA extension can be skipped (`SAM2_BUILD_CUDA=0`);
+  that "would also skip the post-processing step at runtime (removing small holes and sprinkles in
+  the output masks ...), but shouldn't affect the results in most cases" (INSTALL.md).
+- **The video predictor** ([sam2_video_predictor.py](https://raw.githubusercontent.com/facebookresearch/sam2/main/sam2/sam2_video_predictor.py),
+  [utils/misc.py](https://raw.githubusercontent.com/facebookresearch/sam2/main/sam2/utils/misc.py)):
+  `init_state(video_path, offload_video_to_cpu=False, offload_state_to_cpu=False,
+  async_loading_frames=False)`; "Only MP4 video and JPEG folder are supported at this moment" (an
+  MP4 through `decord`; JPEGs named `<frame_index>.jpg`); every frame resized to a square of the
+  model's size and held as float32; `add_new_points_or_box(inference_state, frame_idx, obj_id,
+  points, labels, clear_old_points, normalize_coords, box)` in the video's pixels; `add_new_mask`;
+  `propagate_in_video(inference_state, start_frame_idx, max_frame_num_to_track, reverse)`.
+- **Sizes and accuracy** (README, SAM 2.1, "Speed measured on an A100 with `torch 2.5.1, cuda
+  12.4`"): tiny 38.9 M parameters, 91.2 FPS, SA-V test J&F 76.5; small 46, 84.8, 76.6; base_plus
+  80.8, 64.1, 78.2; large 224.4, 39.5, 79.5. Checkpoints at
+  `https://dl.fbaipublicfiles.com/segment_anything_2/092824/sam2.1_hiera_<size>.pt`
+  ([download_ckpts.sh](https://raw.githubusercontent.com/facebookresearch/sam2/main/checkpoints/download_ckpts.sh)).
+  The Hugging Face repos (`facebook/sam2.1-hiera-<size>`, file lists) hold the same `.pt` and a
+  transformers `model.safetensors`: tiny 156 MB, small 184 MB, base_plus 323 MB, large 898 MB;
+  each tagged `apache-2.0`, no access gate seen.
+- **Licence:** "The SAM 2 model checkpoints, SAM 2 demo code (front-end and back-end), and SAM 2
+  training code are licensed under Apache 2.0" (README).
+- **transformers' port:** the [model card](https://huggingface.co/facebook/sam2.1-hiera-large)
+  shows `Sam2VideoModel.from_pretrained("facebook/sam2.1-hiera-large")` with `Sam2VideoProcessor`,
+  `init_video_session`, `add_inputs_to_inference_session` and `propagate_in_video_iterator`
+  ([docs](https://huggingface.co/docs/transformers/model_doc/sam2_video)). **The generator's
+  environment already has it:** transformers 4.57.1 (Apache 2.0) holds
+  `transformers.models.sam2_video`, whose `forward(..., frame=...)` streams one frame at a time
+  (checked on Daniel's machine). So route B there needs weights only.
+- **SAM 3** ([repo](https://github.com/facebookresearch/sam3), [model card](https://huggingface.co/facebook/sam3)):
+  tracks from points, boxes and masks, and from text; SAM 3.1 "03/27/2026". Gated ("You need to
+  agree to share your Hugging Face information to access this model"), under the "SAM License"
+  (last updated November 19, 2025), not Apache-2.0; `sam3.pt` 3.45 GB; its README asks for
+  "Python 3.12 or higher", "PyTorch 2.7 or higher", "CUDA 12.6 or higher" and installs torch
+  2.10.0; nothing on Windows. transformers 4.57.1 has no SAM 3 tracker.
+- **Reading** [INFERENCE]: transformers' port in the existing environment is the smallest step
+  (weights only, no package); Meta's own code adds packages and is not supported on Windows; SAM 3
+  is a licence and environment question for later. Decision 0043 proposes the options.
+- **Then built and measured the same day** (decision 0043, accepted; SAM 2.1 large's weights
+  downloaded on Daniel's word, nothing else installed). On the TM-1's 27.7 s circle `133809`
+  (1661 frames, about 90 s a track, at most 0.81 GB of GPU memory), against Daniel's touched-up
+  cut-outs of v8's three frames: his mask on one frame carried to the other two at IoU
+  0.877-0.953; v8's SAM box on the back-left frame carried 0.881 and 0.919 to the front frames;
+  SAM 1 with the same boxes scored 0.532-0.825 frame by frame. Two findings in transformers'
+  streaming mode: give each frame's index (the default repeats once old frames are dropped), and
+  drop what the model will not read again (masks unchanged, GPU peak halved). Route B works on
+  this footage; the CAUTION panel standing in front of the machine is kept where no prompted
+  frame showed it.
+
 ## Open
 - Which of A to F come first (the video plan).
 - Whether Hunyuan3D-2mv expects level views (not confirmed).

@@ -145,6 +145,35 @@ class FrameAdded(BaseModel):
     generator_input: str | None
 
 
+class TrackedMask(BaseModel):
+    name: str = Field(description="the photo's source id, or the time asked ('t012.017s')")
+    time_s: float
+    mask: str = Field(description="PNG in the data folder, white on the machine, full size")
+    kept_share: float = Field(description="share of the frame the mask covers")
+    edges: list[str] = Field(
+        description="frame edges the mask reaches: the machine may be cut off there"
+    )
+    used_for_photo: bool = Field(description="set as this photo's cut-out (method mask)")
+
+
+class TrackReport(BaseModel):
+    run: str
+    video: str
+    folder: str = Field(
+        description="the track's folder: masks/, sheet.png, frames.json, track.json"
+    )
+    sheet: str = Field(
+        description="PNG: a tile about every second, the mask's edge drawn and the rest dimmed; "
+        "the prompted frame's edge in amber. Open it: look for frames where the mask leaks onto "
+        "the room or a neighbour, or loses part of the machine"
+    )
+    prompt: str
+    frames_tracked: int
+    seconds: float
+    masks: list[TrackedMask]
+    note: str
+
+
 class NumberedIssue(BaseModel):
     number: int = Field(description="its place in the notes, from 1: correct_issue's `number`")
     severity: str

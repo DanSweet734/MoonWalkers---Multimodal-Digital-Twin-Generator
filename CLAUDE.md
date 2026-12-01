@@ -6,21 +6,29 @@ catalogs) into **functional digital twins** exported as OpenUSD (`.usd`) for NVI
 "Functional" = moving parts (joints) **and** control logic, confirmed by our advisors (Dr. Bingbing Li,
 Dr. Thomas Lu). Full background: `docs/research/project-context.md` (read sections as needed, don't load it all).
 
-## Current phase: the video plan, Phase 3 done, with its PR for review (2026-11-30)
-**Start here:** `docs/video-plan.md`, Phase 3's "Video frames as photos (2026-11-30)" and its
-"For the next phase"; Daniel chooses Phase 4 (a, b or c) at this review. Merge only on his word.
-**Phase 3** (branch `feat/video-phase-3-video-frames`; decision 0042 accepted by Daniel
-2026-11-30, with its update: the agent asks the person to review its frame picks):
-`moonwalkers.video` (ffmpeg on the PATH or `MOONWALKERS_FFMPEG`), the MCP tools
-`preview_video_frames` and `add_video_frame` (30 tools), videos in `add_input` and the
-dashboard's upload, frames filed under `inputs/frames/<clip>/` citing the video and time, the
-scorer's `--photos <run>`. **`haas/tm1@v8`** (run `2026-11-30_run-003`,
-`part_cutting/2026-11-30_spec/compose_v8.py`): four corner frames of the 2026-11-19 circles,
-Daniel's touched-up cut-outs, stand-ins for the side guards and pendant; **levels 1-3 met**
-(Daniel's check, 2026-11-30; tip 0.014 mm); IoU on v3's photos 0.745, 0.804, 0.793. Its
-carousel cut took the generated shield v6 and v7 kept: for v9. `haas/tm1@v7` (run-002) is the
-first try (sides open, guard floating, no pendant). Both need review. Restart Isaac Sim before
-a program check (the runner's stale callback id, not fixed).
+## Current phase: the video plan, Phase 4 (b) - SAM 2 tracking across frames (starting 2026-11-30)
+**Phase 4 (b) is built and measured, in its PR for Daniel's review** (branch
+`feat/video-phase-4-sam2-tracking`; merge only on his word): decision 0043 accepted by Daniel
+before any code ("Take all recommendations"); SAM 2.1 large's weights only (898 MB, his word),
+run by the generator environment's transformers 4.57.1 (`docs/setup/generators.md`); `...
+pipelines.b track` and the MCP tool `track_video_frames` (31 tools, `use_for_photos`), tracks in
+`<run>/tracks/<video>_<NNN>/`. Measured against his v8 cut-outs: his mask on one frame carries
+0.877-0.953 to the other two; SAM 1 alone 0.532-0.825; the CAUTION panel is kept where no
+prompted frame showed it. No twin built. The record: `docs/video-plan.md`, "SAM 2 tracking
+across a video".
+**Phase 3 is done** (PR #42 merged on Daniel's word, 2026-11-30; decision 0042 accepted, with
+its update: the agent asks the person to review its frame picks): `moonwalkers.video` (ffmpeg on
+the PATH or `MOONWALKERS_FFMPEG`), the MCP tools `preview_video_frames` and `add_video_frame`
+(30 tools), videos in `add_input` and the dashboard's upload, frames filed under
+`inputs/frames/<clip>/` citing the video and time, the scorer's `--photos <run>`.
+**`haas/tm1@v7`** (run `2026-11-30_run-002`): the first twin from video frames, levels 1-3 met
+(sides open, a floating guard, no pendant); **approved by Daniel** ("First success of video
+input."), so requests reuse it. **`haas/tm1@v8`** (run `2026-11-30_run-003`, `compose_v8.py`):
+his touched-up cut-outs, stand-ins for the side guards and pendant, levels 1-3 met (tip
+0.014 mm), IoU on v3's photos 0.745, 0.804, 0.793; **rejected** ("Not bad but missing the
+carousel shielding": its carousel cut took the generated drum). The shield waits for the next
+TM-1 build (Daniel). Restart Isaac Sim before a program check (the runner's stale callback id,
+not fixed).
 **Phase 2 is done** (PR #41 merged on Daniel's word, 2026-11-26): a fresh agent session built
 `haas/tm1@v5` (run `2026-11-25_run-001`, transcript `baa5b454`) from the same eight-photo job as
 v4 in 54.4 min, 100 MCP calls to 22 tools, no held-back file opened before `submit_twin`; quotes
@@ -476,6 +484,11 @@ Backend (run from `backend/`):
   `uv run python -m moonwalkers.pipelines.b cutouts <run> --gen-root C:\mw-gen` writes
   `<run>/cutouts/sheet.png` in seconds. A photo's `cutout` in `request.json` (SAM box and points,
   crop box, or drawn mask; fractions of the upright photo) replaces the automatic removal.
+- Carry one frame's cut-out through a run's video with SAM 2 (decision 0043): `uv run python -m
+  moonwalkers.pipelines.b track <run> --video <source id> --from-photo <source id> --prompt mask
+  [--compare <masks>]` (or `--at <s> --box X0 Y0 X1 Y1 [--point X Y keep|leave]`) writes
+  `<run>/tracks/<video>_<NNN>/` (a mask per frame photo, `sheet.png`, `track.json`); needs
+  `MOONWALKERS_GEN_ROOT`. The MCP tool `track_video_frames` does the same.
 - Pipelines A, C and D outside their tests (decision 0021): `uv run python -m moonwalkers.pipelines list`
   shows which are in; `... run D --input-type pdf_catalog <file or URL>... --out <file>` runs one and
   writes its checked result, storing nothing. Stubs run only in the tests (`stub_pipelines()`).

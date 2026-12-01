@@ -741,6 +741,114 @@ For Daniel to choose at Phase 3's review, from what it shows:
   (the `sam2` code and a checkpoint, Apache-2.0); its size and versions are read before asking.
 - **(c) The VF-3's next version** from the plate (TR160 as read, the Classic control), with the
   new photos for its back.
+- **Daniel chose (b)** at Phase 3's review (2026-11-30): "let's start with b, see if we can do
+  the tracking across frames".
+- [x] Decision 0043 proposed before any code, accepted; SAM 2's weights installed on Daniel's word
+- [x] The job, the command, the MCP tool; tests; docs (tool guide, procedure, generators setup)
+- [x] Measured against Daniel's v8 cut-outs ("SAM 2 tracking across a video", below)
+- [x] Pull request ([#43](https://github.com/DanSweet734/MoonWalkers---Multimodal-Digital-Twin-Generator/pull/43)); stop for Daniel's review
+
+### Hand-off (2026-11-30, from the Phase 3 chat)
+- **Start** on branch `feat/video-phase-4-sam2-tracking`, cut from `main` at `9e3edb3` (PR #42
+  merged on Daniel's word, 2026-11-30). Its first commit is this hand-off. `feat/video-phase-3-video-frames`
+  is kept (no word to delete it). Stop for review with a pull request; merge only on Daniel's
+  word. The next free decision number is **0043**.
+- **Read first:** CLAUDE.md's "Current phase"; this hand-off; Phase 3's record above ("Video
+  frames as photos"); [decision 0042](decisions/0042-a-video-as-a-source-of-photos.md) (how a
+  frame becomes a photo; the update on reviewing picks); decisions 0029 and 0041 (cut-outs: the
+  methods `sam`, `crop`, `mask`, `auto` and the edits); the research note
+  [2026-11-18-video-input-options.md](research/2026-11-18-video-input-options.md), route B and
+  its updates; `docs/setup/generators.md` (where SAM 1 runs now).
+
+#### Daniel's answers at Phase 3's review (2026-11-30)
+- **PR #42 merged.**
+- **Reviews in the dashboard** (`data/kb/reviews/haas/tm1/`): `haas/tm1@v7` **approved** ("First
+  success of video input."); `haas/tm1@v8` **rejected** ("Not bad but missing the carousel
+  shielding"). A request for the TM-1 now reuses **v7**, the newest approved (v5 before it).
+- **The carousel's shield waits for the next TM-1 build** (Daniel): not this phase's job. When the
+  TM-1 is next built, keep the generated drum (a narrower `carousel_tools` cut) or add a fixed
+  stand-in drum; v8's `RUN.md` says why its cut took the drum.
+
+#### What exists for route B
+- **SAM in the platform is SAM 1:** the quantised `sam_vit_b_01ec64` through rembg 2.0.68, run in
+  the generator's environment (`C:\mw-gen`, `MOONWALKERS_GEN_ROOT`) by `... pipelines.b cutouts`
+  and `preview_cutouts`, one photo at a time (decision 0029). Nothing tracks across frames.
+- **SAM 2 is not installed.** It is an install (code and a checkpoint; Apache-2.0 by the research
+  note's sources): read its current versions, sizes, Python and torch needs, and Windows support
+  from its own pages first, then ask Daniel (rule 3). Decide where it runs [INFERENCE: the
+  generator's environment already has torch; the backend has none, and a cut-out is already a
+  subprocess there].
+- **The frames:** `moonwalkers.video` decodes any frame by its pts (`ffmpeg.py`), and a run's scan
+  of every frame is in `<run>/frames/` once `preview_video_frames` has run. The TM-1's two
+  circles are in `data/machines/haas-tm1/inputs/videos/` (`20261119_133809.mp4`, 27.7 s, 1661
+  frames; `20261119_133841.mp4`, 30.1 s), portrait 4K about 60 fps.
+- **A reference to measure against:** Daniel's touched-up cut-outs of v8's three fed frames
+  (13.053 s, 6.788 s and 26.049 s of `133809`) are the `cutout` entries in
+  `data/machines/haas-tm1/runs/2026-11-30_run-003/request.json` (SAM boxes and points plus his
+  edits). `... pipelines.b cutouts <run> --compare <masks>` prints IoU against masks (decision
+  0041). A tracked mask on those three frames, from one click on one frame, scored against his,
+  is a direct measure of route B [INFERENCE].
+- **How a tracked mask could enter a run** [INFERENCE, for decision 0043]: as a `mask` cut-out
+  (a PNG in the data folder, white on the machine), which every tool already reads; or a new
+  method that names the video, the clicked frame and the click.
+
+#### Pitfalls from the Phase 3 chat
+- **Close frames:** many frames of the circles do not hold the whole machine (Daniel); the portrait
+  frames cut the table's ends, and the pendant leaves the front-left frame. Tracking will not
+  bring back what is outside the frame.
+- **The overlay cameras are orthographic** (`photo_marks.Camera`): they could not place the pendant
+  from the close frames (Phase 2's gap 4).
+- **`trimesh.split` fails here** ("no graph engines available"); `mesh_segments.pieces` works. A
+  spec's cut list is `spec["cuts"]`.
+- **`loose_pieces` unset kept v7's floating guard pieces;** set it, or cut them, on a rebuild.
+- **Isaac Sim:** restart before a program check (the runner's stale callback id, not fixed).
+- **ffmpeg's `drawtext` crashes** without a font file; the contact sheet draws its own digits.
+
+#### Beside this phase
+- **The advisors' page of the plan** is due this week, for the meeting of 2026-12-03 [INFERENCE:
+  the next Thursday] (Daniel, 2026-11-25).
+- **The lab's iRC program** may come this week (its own small pull request).
+- **Automatic frame picking** (Phase 3's "For the next phase") is not chosen yet; the agent picks
+  and the person reviews until then.
+
+### SAM 2 tracking across a video (2026-11-30)
+The record: [decision 0043](decisions/0043-tracking-the-machine-across-a-videos-frames.md)
+(accepted by Daniel before any code: "Take all recommendations"; its "As built" and "Measured"),
+the research note's second update of 2026-11-30, [worklog 2026-11-30](worklog/2026-11-30.md),
+`docs/setup/generators.md` ("SAM 2 for tracking across a video").
+- **Installed, on Daniel's word ("Large, 898 MB"):** SAM 2.1 large's weights only. The
+  generator's environment already had transformers 4.57.1 with SAM 2's video model; no package
+  added.
+- **Built:** the track job in the generator's environment (ffmpeg's frames streamed forward,
+  then backward, with only what the model reads again kept on the GPU), `... pipelines.b track`,
+  and the MCP tool `track_video_frames` (31 tools), whose `use_for_photos` gives photos their
+  tracked mask as a `mask` cut-out. A whole 27.7 s 4K circle tracks in about 90 s with at most
+  0.81 GB of GPU memory.
+- **The measure** (IoU against Daniel's touched-up cut-outs of v8's three frames, 6.788 s,
+  13.053 s and 26.049 s of `133809`):
+
+  | Prompt | The other two frames | The prompted frame |
+  |---|---|---|
+  | Daniel's mask on one frame (3 tracks) | 0.877-0.953, mean 0.926 | 0.997-0.998 |
+  | v8's SAM box and points on one frame (3 tracks) | 0.281-0.949, mean 0.740 | 0.529-0.861 |
+  | the same box on the back left only | 0.881, 0.919 | 0.861 |
+  | SAM 1 with v8's boxes, no edits (the baseline, per frame) | | 0.532, 0.541, 0.825 |
+
+  One finished cut-out serves the clip's other views about as well as a second careful drawing
+  would [INFERENCE: Daniel's drawing against v3's masks, 0.873-0.933, decision 0041]. A box on
+  the view clearest of the room carries further than a box on each view. The tracked mask kept
+  the CAUTION panel where the clip looks past it (0.5-4.5 s), which no prompted frame showed.
+- **No twin built** (the hand-off: the carousel's shield waits for the next TM-1 build). That
+  build can take its frames' cut-outs from one drawn frame and a track.
+
+**For the next phase:**
+- **Picking frames automatically** (0043's 6(c), not built): `frames.json` already gives every
+  frame's share covered and the edges the mask reaches, the first two of Phase 3's proposed
+  criteria [INFERENCE].
+- **The next TM-1 build** (v9): the carousel's shield, and its cut-outs from one drawn frame
+  tracked to the others.
+- **Still open:** the runner's stale callback id; the hold check; the orthographic overlay
+  cameras (Phase 3's list).
 
 ## Beside the phases
 - **The lab's iRC program** (expected the week of 2026-11-30): run on `igus/rebel6dof02@v5`, as the
@@ -768,7 +876,8 @@ Numbered when written: 0039 is written and 0040 is taken (PR labels), so 0041 is
 |---|---|
 | The scorecard: [0039](decisions/0039-the-scorecard.md), accepted by the advisors | 0 |
 | Drawing and correcting a cut-out (amends 0029) | 1 |
-| A video as a source of photos (amends 0022) | 3 |
+| A video as a source of photos (amends 0022): [0042](decisions/0042-a-video-as-a-source-of-photos.md), accepted | 3 |
+| Tracking the machine across a video's frames (amends 0029, 0042): [0043](decisions/0043-tracking-the-machine-across-a-videos-frames.md), accepted | 4 (b) |
 | The lab's iRC program, if it changes decision 0033 | beside |
 
 ### Questions for Daniel
