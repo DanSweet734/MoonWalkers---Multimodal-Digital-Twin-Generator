@@ -746,7 +746,7 @@ For Daniel to choose at Phase 3's review, from what it shows:
 - [x] Decision 0043 proposed before any code, accepted; SAM 2's weights installed on Daniel's word
 - [x] The job, the command, the MCP tool; tests; docs (tool guide, procedure, generators setup)
 - [x] Measured against Daniel's v8 cut-outs ("SAM 2 tracking across a video", below)
-- [ ] Pull request; stop
+- [x] Pull request ([#43](https://github.com/DanSweet734/MoonWalkers---Multimodal-Digital-Twin-Generator/pull/43)); stop for Daniel's review
 
 ### Hand-off (2026-11-30, from the Phase 3 chat)
 - **Start** on branch `feat/video-phase-4-sam2-tracking`, cut from `main` at `9e3edb3` (PR #42
