@@ -997,8 +997,9 @@ chat** (the one that wrote this plan, or a new one started from this section). K
 1. **Before recording.** On `feat/tm1-v10-agent-video-build`, pulled. In `dashboard/`:
    `npm run build`. In `backend/`, PowerShell: `$env:MOONWALKERS_GEN_ROOT = "C:\mw-gen"`, then
    `uv run python -m moonwalkers.api`; open http://127.0.0.1:8000/.
-2. **The job, in the dashboard** (`docs/setup/dashboard.md`, section 3, step 6): manufacturer
-   `Haas Automation`, model `TM-1`, **"Build a new version" ticked**. Pick the one video
+2. **The job, in the dashboard** (the upload form of `docs/setup/dashboard.md`, section 3,
+   step 6, with the video in place of photos): manufacturer `Haas Automation`, model `TM-1`,
+   **"Build a new version" ticked**. Pick the one video
    `data/machines/haas-tm1/inputs/videos/20261119_133841.mp4` (the upload finds the file already
    there by its SHA-256 and keeps one copy). Origin: "Filmed by Daniel Sweet in Dr. Li's lab,
    CSUN, 2026-11-19; a second full circle round the TM-1 at head height; the team's own video;
