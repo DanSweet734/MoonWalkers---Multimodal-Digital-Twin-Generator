@@ -186,7 +186,8 @@ Code's recommendations, accepted by Daniel on 2026-11-30.
   picks first, decision 0042's update), so the masks are given to photos already in the run
   [INFERENCE: the order the procedure already has]. `set_photo` with method `mask` does the same
   by hand.
-- **Not built:** 6(c), picking frames by the tracked masks; `frames.json` holds what it would read.
+- **6(c) was built after the merge** (Daniel, 2026-11-30: "Let's build it"): "Frame picking",
+  below.
 - **Tests:** `tests/test_sam2_track.py`, 15 (14 quick: the job's helpers, its ffmpeg reader on the
   test clip, the weights' record, the track folder, its refusals, the masks as cut-outs, the MCP
   tool; 1 GPU: the real job on the test clip, 5.6 s).
@@ -221,6 +222,54 @@ most 0.81 GB of GPU memory. Bold: the prompted frame itself.
 - **What tracking cannot fix** (the sheets, by eye): from 0.5 s to 4.5 s the clip looks at the
   machine past the CAUTION panel at the pendant's side, and the tracked mask keeps the panel; no
   prompted frame showed it. A tracked mask on such a frame needs a remove edit.
+
+### Frame picking (6(c), update of 2026-11-30)
+Daniel asked for 6(c) after PR #43's merge ("sounds feasible and it's good it's already saved.
+Let's build it"). Built on `feat/video-phase-4c-frame-picking`:
+- **What a track now records:** besides the share covered and the edges reached, each row of
+  `frames.json` holds `border`, the share of the frame's border (its outer 1%, the band the edges
+  were already judged in) that the mask covers. Older tracks lack it and still load.
+- **The first rule failed on the TM-1's clip.** The plan's rule ("the whole machine in frame,
+  then the largest share") found no frame: the clip is portrait 4K and the TM-1 is wider than
+  the frame, so the mask reaches an edge on all 1661 frames of each of the three tracks made from
+  Daniel's cut-outs. Ranking by share instead chose close-ups that cut the machine off most.
+- **The rule built** (`video/mask_picks.py`): the tracked span is cut into `count` equal windows
+  of time (4 by default, the multi-view model's views); each window gives one frame: of its
+  sharp frames (at least half the clip's median, decision 0042) whose share is at least 0.02
+  (less is a lost track), those within 0.02 of the window's least border, and of them the
+  sharpest, then the largest share [INFERENCE: frames this close in border cut off about as
+  much]. A pick is at least half a window after the one before. A track without `border` ranks
+  by the number of edges reached, then the share. Windows of time stand in for the angle round
+  the machine: the clip has no camera pose [INFERENCE: an even walking pace].
+- **The tools:** `pick_track_frames` (`workspace/track.py`), the command `... pipelines.b
+  pick-frames <run> --video <id> [--track <name>] [--count N] [--start S] [--end S]`, and the MCP
+  tool `pick_video_frames` (32 tools). They write `<run>/frames/<video>_picks.png` (overwritten
+  freely, as the frame previews are) and add nothing to the request: the agent names the views,
+  the person reviews the picks (decision 0042's update), then `add_video_frame` takes each at
+  its time with `sharpest_within_s` 0. A frame filed after a track has no mask in it: a second
+  track from one of the filed frames gives them their masks.
+- **Measured on the three tracks from Daniel's masks** (the 133809 circle, re-run with the
+  border; IoU as before, 0.877-0.953 on the frames not prompted; 87-95 s each), four picks each:
+
+  | Track prompted on | 0-6.9 s | 6.9-13.9 s | 13.9-20.8 s | 20.8-27.7 s |
+  |---|---|---|---|---|
+  | 26.049 s (back left) | 2.473 s | **13.053 s** | 18.051 s | 27.365 s |
+  | 6.788 s (front right) | 2.056 s | 6.938 s | 18.568 s | 27.049 s |
+  | 13.053 s (front left) | 1.523 s | **13.053 s** | 17.052 s | 27.049 s |
+
+  Bold: a frame Daniel chose for v8. The 6.788 s track's second pick, 6.938 s, is 0.15 s from
+  his 6.788 s; with five windows, the 26.049 s track picks 6.805 s. By eye (the sheet of the
+  first row): the operator's right side with the caution sign, the front-left corner, the left
+  side guard close up, and the back. Across the tracks the picks agree within about 1 s.
+- **A coarse measure, said plainly:** the frame a track is prompted on carries the person's own
+  cut-out, which ends tight at the frame's edges, so it has the least border within 3 s in each
+  track. Daniel's other frames, tracked rather than prompted, had less border than 55% to 95% of
+  the frames within 3 s. The border tells a cut-off frame from a whole one; it does not choose a
+  view. The picks are proposals, and the person's review stays (decision 0042's update).
+- **Tests:** `tests/test_mask_picks.py` (8: the windows, the border slack, lost and blurred
+  frames, spacing, old tracks, the span, reading `frames.json`); in `tests/test_sam2_track.py`,
+  the border in the job's coverage, the newest or a named track, the sheet, the refusals, and
+  the MCP tool.
 
 ## Consequences (if the recommendations are taken)
 - **Easier:** a person or the agent prompts once per clip instead of per frame; a touched-up

@@ -95,13 +95,22 @@ the job is done. Otherwise the job waits for you:
         the frame and sharp, and nothing stands in front. Narrow the sheet (`start_s`, `end_s`,
         a smaller `every_s`) around a corner to choose between neighbours. A frame just past a
         corner can give a mesh bent in plan (the TM-1's first try, 2026-11-30).
+        **Or let a track propose them** (decision 0043, 6(c)): `track_video_frames(run, video,
+        at_s=<the clearest frame's time>, box=[...])` (about 90 s), then
+        `pick_video_frames(run, video, count=4)` cuts the clip into `count` windows of time and
+        proposes from each the sharp frame where the least of the machine runs off the frame
+        (its `border_pct`); open its `sheet`. Windows of time only stand in for the angle round
+        the machine: name each pick's view from what you see, and drop or replace a pick that
+        is not the view you need. On the TM-1's portrait clip no frame held the whole machine,
+        and four picks gave the right side, the front-left corner, the left guard close up and
+        the back (2026-11-30). Picks are proposals: review them with the person as in step 3.
      3. **Ask the person to review your picks** before adding them (Daniel, 2026-11-30, as for
         the cut-outs, item 5): name the sheet, and for each view the time, the tile number and
         what you saw in it; say where no frame holds the whole machine (a narrow aisle). They
         confirm, give other times, or skip the review, and you go on with your picks. Note
         their answer in the run's issues if they changed a pick.
      4. `add_video_frame(run, video, time_s, view, use)` takes the sharpest frame within 0.25 s
-        of `time_s`, files it under `inputs/frames/<clip>/` with its `SOURCES.md` row, and adds
+        of `time_s` (a pick's own frame with `sharpest_within_s=0`), files it under `inputs/frames/<clip>/` with its `SOURCES.md` row, and adds
         it as a photo with its view and use (item 4). It answers with the time taken and how
         many frames in the window were blurred. From there a frame is a photo: the cut-outs,
         `set_photo` and generation are the same.
@@ -158,7 +167,8 @@ the job is done. Otherwise the job waits for you:
      Once one frame's cut-out is right (yours, or the person's drawing), call
      `track_video_frames(run, video, from_photo=<that photo>, prompt="mask")`: SAM 2 follows the
      machine through the whole clip (about 90 s for a 30 s 4K clip) and keeps a mask for every
-     photo of the run taken from that video. Open its `sheet`; where a photo's tracked mask looks
+     photo of the run taken from that video (a track made before the frames were filed, to
+     pick them, has no mask for them: track again from one of them). Open its `sheet`; where a photo's tracked mask looks
      right, call it again with `use_for_photos` (or `set_photo` with `{"method": "mask",
      "mask": <its mask>}`), then `preview_cutouts`. On the TM-1 a finished mask carried at IoU
      0.88-0.95 to frames a third of the way round the machine, against 0.53-0.83 for SAM alone
