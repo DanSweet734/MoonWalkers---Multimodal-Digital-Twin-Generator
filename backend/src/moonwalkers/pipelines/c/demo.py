@@ -34,9 +34,22 @@ from fastapi.responses import HTMLResponse, Response
 
 from moonwalkers.contracts.pipeline_result import Fact, InputType, PipelineResult, Source
 
-from .drawings import LineReader, WordReader, read_pdf_lines, read_pdf_words
-from .ocr import easyocr_reader
-from .pipeline import MODES, OcrReader, PageReader, PartsListPipeline, read_pdf_pages
+from .drawings import (
+    LineReader,
+    WordReader,
+    read_pdf_dashed_lines,
+    read_pdf_lines,
+    read_pdf_words,
+)
+from .ocr import EasyOcrEngine, easyocr_reader, easyocr_words
+from .pipeline import (
+    MODES,
+    OcrReader,
+    OcrWordReader,
+    PageReader,
+    PartsListPipeline,
+    read_pdf_pages,
+)
 from .render import callout_png, render_page_png
 
 INPUT_TYPES = {
@@ -64,7 +77,7 @@ CSV_COLUMNS = (
 )
 # The citation Pipeline C adds for a part's callout on the exploded view (pipeline.py).
 DRAWING_CITATION = re.compile(
-    r"PDF p\. (?P<page>\d+), exploded view, callout (?P<ref>\S+) "
+    r"PDF p\. (?P<page>\d+)(?: \(OCR\))?, exploded view, callout (?P<ref>\S+) "
     r"at \((?P<x>\d+), (?P<y>\d+)\) pt, (?P<width>\d+) pt wide"
     r"(?:, pointing to \((?P<tx>\d+), (?P<ty>\d+)\) pt)?"
 )
@@ -95,9 +108,11 @@ class _Run:
 def create_app(
     read_pages: PageReader = read_pdf_pages,
     ocr: OcrReader | None = None,
+    ocr_words: OcrWordReader | None = None,
     workdir: Path | None = None,
     read_words: WordReader = read_pdf_words,
     read_lines: LineReader = read_pdf_lines,
+    read_dashed: LineReader = read_pdf_dashed_lines,
 ) -> FastAPI:
     """The demo app. ``read_pages`` and ``ocr`` are swappable so the tests need no real PDF and
     no OCR engine. With ``ocr`` None, the modes that use OCR report that no engine is installed;
@@ -179,9 +194,11 @@ def create_app(
             data_dir=folder,
             mode=mode,  # type: ignore[arg-type]  # checked against MODES above
             ocr=counted_ocr if ocr is not None else None,
+            ocr_words=ocr_words,
             model=stats.model,
             read_words=read_words,
             read_lines=read_lines,
+            read_dashed=read_dashed,
         )
         started = time.perf_counter()
         result = pipeline.run(f"demo-{run_id}", sources)
@@ -316,7 +333,7 @@ class _PartRow:
 def _part_rows(result: PipelineResult) -> list[_PartRow]:
     """One row per part fact, in reference order."""
     rows = []
-    for fact in sorted(result.facts, key=_ref_order):
+    for fact in sorted((f for f in result.facts if f.key.startswith("part_")), key=_ref_order):
         cite = fact.citations[0]
         number, _, description = str(fact.value).partition(" ")
         rows.append(
@@ -588,6 +605,9 @@ def _result_html(run_id: str, result: PipelineResult, stats: _Stats | None = Non
 <section class="card"><h2>Machine</h2>{machine}</section>
 <section class="card"><h2>Parts <span class="count">{len(rows)}</span></h2>
 {_parts_html(rows, names, links)}</section>
+{_groups_html(result, rows, links)}
+{_components_html(result, links)}
+{_dimensions_html(result, links)}
 <section class="card"><h2>Issues for the reviewer</h2>{_issues_html(result)}</section>
 <section class="card"><h2>Cited pages</h2><div class="previews">{
         previews or '<p class="none">No pages to show.</p>'
@@ -597,9 +617,84 @@ needs human review: {_esc(result.needs_human_review)}</p>
 <script>{_SCRIPT}</script>"""
 
 
+def _groups_html(result: PipelineResult, rows: list[_PartRow], links: _Links) -> str:
+    """The sub-assemblies drawn in dashed boxes (facts ``assembly_*``), each with its parent's
+    name from the parts list, its parts, and a link to the drawing's page."""
+    groups = sorted((f for f in result.facts if f.key.startswith("assembly_")), key=_ref_order)
+    if not groups:
+        return ""
+    names = {r.ref: r.description for r in rows}
+    items = []
+    for fact in groups:
+        cite = fact.citations[0]
+        locator = cite.locator or ""
+        _, joined, parent = locator.partition("its dashed line to callout ")
+        members = [m.strip() for m in str(fact.value).split(",")]
+        title = f"{_esc(parent)} · {_esc(names.get(parent, ''))}" if joined else "No parent found"
+        parts = ", ".join(
+            f'<span title="{_esc(names.get(m, ""))}">{_esc(m)}</span>' for m in members
+        )
+        page = _page_number(locator)
+        where = links.cite(cite.source_id, page, f"PDF p. {page}")
+        items.append(
+            f'<li><b>{title}</b> <span class="count">{len(members)} parts</span> · {where}'
+            f'<br><span class="members">{parts}</span></li>'
+        )
+    return (
+        f'<section class="card"><h2>Sub-assemblies <span class="count">{len(groups)}</span></h2>'
+        f'<p class="none">Drawn in dashed boxes on the exploded view.</p>'
+        f'<ul class="groups">{"".join(items)}</ul></section>'
+    )
+
+
+def _components_html(result: PipelineResult, links: _Links) -> str:
+    """The components labelled on the wiring diagram (facts ``electrical_*``), in label order."""
+    facts = [f for f in result.facts if f.key.startswith("electrical_")]
+    if not facts:
+        return ""
+    rows = []
+    for fact in facts:
+        cite = fact.citations[0]
+        name, _, specs = str(fact.value).partition(": ")
+        page = _page_number(cite.locator)
+        shown = _esc(specs) or '<span class="none">none</span>'
+        where = links.cite(cite.source_id, page, f"PDF p. {page}")
+        rows.append(f"<tr><td>{_esc(name)}</td><td>{shown}</td><td>{where}</td></tr>")
+    return (
+        f'<section class="card"><h2>Electrical components <span class="count">{len(facts)}</span>'
+        '</h2><p class="none">Labelled on the wiring diagram; the wires between them are not read '
+        "yet.</p><table><thead><tr><th>Component</th><th>Model and ratings</th><th>Cited from</th>"
+        f"</tr></thead><tbody>{''.join(rows)}</tbody></table></section>"
+    )
+
+
+def _dimensions_html(result: PipelineResult, links: _Links) -> str:
+    """The named dimensions on layout drawings (facts ``dimension_*``), in the order read."""
+    facts = [f for f in result.facts if f.key.startswith("dimension_")]
+    if not facts:
+        return ""
+    rows = []
+    for fact in facts:
+        cite = fact.citations[0]
+        page = _page_number(cite.locator)
+        name = (cite.locator or "").partition('"')[2].rpartition('"')[0] or fact.key
+        rows.append(
+            f'<tr><td>{_esc(name)}</td><td class="num">{float(fact.value):.3f} m</td>'
+            f"<td>{_esc(fact.original or '')}</td>"
+            f"<td>{links.cite(cite.source_id, page, f'PDF p. {page}')}</td></tr>"
+        )
+    return (
+        f'<section class="card"><h2>Dimensions <span class="count">{len(facts)}</span></h2>'
+        '<p class="none">Named on the layout drawing; its millimetres checked against its '
+        "inches. Dimensions without a name are not read.</p><table><thead><tr><th>Name</th>"
+        "<th>Metres</th><th>As printed</th><th>Cited from</th></tr></thead>"
+        f"<tbody>{''.join(rows)}</tbody></table></section>"
+    )
+
+
 def _ref_order(fact: Fact) -> tuple[int, ...]:
     """Sort ``part_63`` before ``part_70_1`` before ``part_102`` (manuals list two columns)."""
-    numbers = fact.key.removeprefix("part_").split("_")
+    numbers = fact.key.removeprefix("part_").removeprefix("assembly_").split("_")
     return tuple(int(n) if n.isdigit() else 0 for n in numbers)
 
 
@@ -672,6 +767,8 @@ tr[hidden],li[hidden]{display:none}
 .tile{background:#f5f6f8;border-radius:8px;padding:10px 12px}
 .tile span{display:block;font-size:12px;color:#5b6475;text-transform:uppercase;letter-spacing:.03em}
 .tile b{display:block;margin-top:4px;font-size:16px}
+.groups{list-style:none;padding:0;margin:0} .groups li{padding:8px 0;border-top:1px solid #e3e6ea}
+.groups .members{color:#5b6475;font-size:14px}
 .files{margin:10px 0 0;padding-left:18px;color:#5b6475;font-size:14px}
 .filters{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:0 0 10px}
 .filters input,.filters select{margin:0;padding:6px 8px;border:1px solid #cfd5dd;border-radius:6px}
@@ -696,7 +793,12 @@ def _page(title: str, body: str) -> str:
 def main() -> None:
     import uvicorn
 
-    app = create_app(ocr=easyocr_reader(), workdir=DEMO_FOLDER)
+    engine = EasyOcrEngine()
+    app = create_app(
+        ocr=easyocr_reader(engine=engine),
+        ocr_words=easyocr_words(engine=engine),
+        workdir=DEMO_FOLDER,
+    )
     print(f"Pipeline C demo: runs are saved in {DEMO_FOLDER}")
     uvicorn.run(app, host="127.0.0.1", port=8001)
 

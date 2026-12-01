@@ -156,9 +156,17 @@ def parse_rows(text: str) -> list[PartsRow]:
     return rows
 
 
+# "© 2013 Haas Automation, Inc." (the HA5C's layout drawing; its © comes out as U+FFFD), a
+# company's name after the year.
+COPYRIGHT_SIGN = re.compile(
+    r"[©\ufffd]\s*\d{4}\s+(?P<name>[A-Z][\w&.\- ]*?,?\s+(?:Inc|LLC|Ltd|Corp|Corporation)\.?)",
+    re.MULTILINE,
+)
+
+
 def find_manufacturer(text: str) -> tuple[str, str] | None:
     """The copyright holder (as printed) and the line that names it, e.g. from a cover page."""
-    match = COPYRIGHT.search(text)
+    match = COPYRIGHT.search(text) or COPYRIGHT_SIGN.search(text)
     if match is None:
         return None
     return match["name"].strip().rstrip(","), " ".join(match.group(0).split())

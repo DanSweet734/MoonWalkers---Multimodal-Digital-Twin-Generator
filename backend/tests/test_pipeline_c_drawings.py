@@ -160,7 +160,7 @@ def run(
         data_dir=Path("data"),
         read_words=read_words,
         read_lines=read_lines,
-        **settings,
+        **{"read_dashed": lambda _path, _page: [], **settings},
     )
     result = pipeline.run("job-1", [source])
     return PipelineResult.model_validate(result.model_dump())  # the contract still applies

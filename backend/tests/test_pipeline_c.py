@@ -1,4 +1,4 @@
-"""Pipeline C 0.4.0: a machine's parts list, read from its manual. The page texts here are short
+"""Pipeline C 0.9.0: a machine's parts list, read from its manual. The page texts here are short
 stand-ins laid out as pypdfium2 reads the T33901 manual's pages (PDF pp. 1, 49, 50, 52, 54); the
 manual itself is never in the tests (CLAUDE.md, rule 5)."""
 
@@ -161,7 +161,7 @@ def test_a_parts_table_in_another_layout_is_recognised() -> None:
 def test_one_cited_fact_per_row_and_the_identity() -> None:
     result = run([COVER, T33901_P1, T33901_P2])
     assert result.pipeline == PipelineId.C and result.job_id == "job-1"
-    assert result.result_id == "res-job-1-c" and result.produced_by == "pipeline-c 0.4.0"
+    assert result.result_id == "res-job-1-c" and result.produced_by == "pipeline-c 0.9.0"
     assert result.input_types == [InputType.LAYOUT_DRAWING]
     assert facts(result) == {
         "part_1": "PT33901001 V-BELT A-565",

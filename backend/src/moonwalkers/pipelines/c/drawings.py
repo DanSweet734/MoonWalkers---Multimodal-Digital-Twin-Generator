@@ -11,8 +11,13 @@ end, where it touches the part, is the part's place on the drawing (0.4.0): on p
 the 151 callouts starts a line 0 to 4 pt from its number, and on p. 51 all 152 (worklog
 2026-11-17).
 
-``read_pdf_words`` and ``read_pdf_lines`` read a page's text boxes and straight lines with their
-positions (pypdfium2); the rest are pure functions over them.
+A dashed box around several callouts draws a sub-assembly, and a dashed line joins the box to
+its parent's callout (0.5.0): on p. 48, four boxes, around 70-1 to 70-14, 84-1 to 84-5, 33-1 and
+33-2, and 99-1 and 99-2, and the same four on p. 51 (worklog 2026-11-30).
+
+``read_pdf_words`` reads a page's text boxes, and ``read_pdf_lines`` and ``read_pdf_dashed_lines``
+its solid and dashed straight lines, with their positions (pypdfium2); the rest are pure
+functions over them.
 """
 
 from __future__ import annotations
@@ -21,15 +26,26 @@ import ctypes
 import re
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
+from itertools import pairwise
 from pathlib import Path
 from typing import Any
 
-CALLOUT = re.compile(r"\d+(?:-\d+)?")  # a reference as a callout prints it: 63, 70-1
+# A reference as a callout prints it: 63, 70-1. Short, so a phone number on the page
+# ("523-4777", read by OCR on p. 48) is not one.
+CALLOUT = re.compile(r"\d{1,4}(?:-\d{1,3})?")
 MIN_SHARE = 0.5  # a drawing shows at least half of the model's references
 # A leader starts at most this far from its callout's box (pp. 48 and 51: 4.1 pt at most), and
 # its far end is at least LEADER_MIN_REACH further away, so a line passing by is not taken.
 LEADER_GAP = 6.0  # points
 LEADER_MIN_REACH = 2.0  # points
+MIN_BOX = 20.0  # points: a dashed box is at least this wide and tall; shorter dashes are lines
+# A box's line to its parent: dashed, or drawn as short solid dashes in a row (p. 48's 99). It
+# starts within CONNECTOR_START of the box and ends within CONNECTOR_END of the parent's callout
+# (p. 51's 99: 5.8 and 7.9 pt; worklog 2026-11-30).
+CONNECTOR_START = 8.0  # points
+CONNECTOR_END = 10.0  # points
+DASH_MAX = 6.0  # points: a solid piece this short may be one dash of a line
+DASH_GAP = 4.0  # points between two dashes of one line
 
 Point = tuple[float, float]  # points from the page's top left
 Line = tuple[Point, ...]  # a straight line or a bent one (a polyline); closed shapes end at start
@@ -67,6 +83,17 @@ class Drawing:
     twice: tuple[str, ...]  # references called out more than once
 
 
+@dataclass(frozen=True)
+class Group:
+    """A sub-assembly on the exploded view: the callouts a dashed box encloses, and the callout
+    the box's dashed line leads to (its parent, when one is found)."""
+
+    page: int
+    members: tuple[str, ...]  # references, in the order printed
+    box: tuple[float, float, float, float]  # left, top, right, bottom, in points
+    parent: str | None
+
+
 WordReader = Callable[[Path], list[PageWords]]
 LineReader = Callable[[Path, int], list[Line]]  # one page's lines, the page numbered from 1
 
@@ -96,8 +123,17 @@ def read_pdf_words(path: Path) -> list[PageWords]:
 
 
 def read_pdf_lines(path: Path, page: int) -> list[Line]:
-    """One page's straight lines (pypdfium2): each path's runs of straight segments, with the
-    transforms of the forms they sit in applied. Curves end a run: leaders are straight."""
+    """One page's solid straight lines (pypdfium2): each path's runs of straight segments, with
+    the transforms of the forms they sit in applied. Curves end a run: leaders are straight."""
+    return _read_lines(path, page, dashed=False)
+
+
+def read_pdf_dashed_lines(path: Path, page: int) -> list[Line]:
+    """One page's dashed straight lines: sub-assemblies' boxes and the lines from them."""
+    return _read_lines(path, page, dashed=True)
+
+
+def _read_lines(path: Path, page: int, *, dashed: bool) -> list[Line]:
     import pypdfium2 as pdfium
     from pypdfium2 import raw
 
@@ -118,7 +154,9 @@ def read_pdf_lines(path: Path, page: int) -> list[Line]:
                 if kind == raw.FPDF_PAGEOBJ_FORM:
                     count = raw.FPDFFormObj_CountObjects(obj)
                     walk([raw.FPDFFormObj_GetObject(obj, i) for i in range(count)], inner)
-                elif kind == raw.FPDF_PAGEOBJ_PATH:
+                elif kind == raw.FPDF_PAGEOBJ_PATH and (
+                    (raw.FPDFPageObj_GetDashCount(obj) > 0) == dashed
+                ):
                     lines.extend(_path_lines(raw, obj, inner, height))
 
         count = raw.FPDFPage_CountObjects(pdf_page.raw)
@@ -198,6 +236,99 @@ def find_leaders(drawing: Drawing, lines: Iterable[Line]) -> dict[str, Point]:
             tips[ref] = far
             used.add(index)
     return {ref: tips[ref] for ref in drawing.callouts if ref in tips}
+
+
+def find_groups(
+    drawing: Drawing, dashed: Iterable[Line], solid: Iterable[Line] = ()
+) -> list[Group]:
+    """The sub-assemblies on ``drawing``: each dashed box (at least ``MIN_BOX`` each way) around
+    two or more callouts, with the callout its dashed line leads to. ``solid``, the page's solid
+    lines, may hold that line drawn as short dashes. A box with fewer callouts is not a group."""
+    dashed = list(dashed)
+    pieces = [ln for ln in dashed if not _is_box(ln)] + [
+        ln for ln in solid if len(ln) == 2 and _length(ln) <= DASH_MAX
+    ]
+    groups = []
+    for line in dashed:
+        left, top, right, bottom = _bounds(line)
+        if right - left < MIN_BOX or bottom - top < MIN_BOX:
+            continue
+        box = (left, top, right, bottom)
+        members = tuple(
+            ref
+            for ref, word in drawing.callouts.items()
+            if left <= word.x <= right and top <= word.y <= bottom
+        )
+        if len(members) >= 2:  # one callout in a box is not a group
+            groups.append(Group(drawing.page, members, box, _parent(drawing, box, pieces, members)))
+    return groups
+
+
+def _is_box(line: Line) -> bool:
+    left, top, right, bottom = _bounds(line)
+    return right - left >= MIN_BOX and bottom - top >= MIN_BOX
+
+
+def _length(line: Line) -> float:
+    return sum(((b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2) ** 0.5 for a, b in pairwise(line))
+
+
+def _bounds(line: Line) -> tuple[float, float, float, float]:
+    xs, ys = [p[0] for p in line], [p[1] for p in line]
+    return min(xs), min(ys), max(xs), max(ys)
+
+
+def _parent(
+    drawing: Drawing,
+    box: tuple[float, float, float, float],
+    pieces: list[Line],
+    members: tuple[str, ...],
+) -> str | None:
+    """The callout, not in the box, nearest the far end of a line of ``pieces`` that starts at
+    the box (within ``CONNECTOR_START``) and leads away from it, within ``CONNECTOR_END``."""
+    best: tuple[float, str] | None = None
+    for line in pieces:
+        for near, far in ((line[0], line[-1]), (line[-1], line[0])):
+            start = _border_distance(near, box)
+            if start > CONNECTOR_START or _border_distance(far, box) <= start:
+                continue
+            end = _follow(near, far, pieces)
+            for ref, word in drawing.callouts.items():
+                gap = _distance_to_box(end, word)
+                if ref not in members and gap <= CONNECTOR_END and (best is None or gap < best[0]):
+                    best = (gap, ref)
+    return best[1] if best else None
+
+
+def _follow(start: Point, end: Point, pieces: list[Line]) -> Point:
+    """The end of the dashed line ``start``-``end`` once the dashes in a row after it are
+    joined: each next piece lies along the same direction, within ``DASH_GAP``."""
+    length = ((end[0] - start[0]) ** 2 + (end[1] - start[1]) ** 2) ** 0.5
+    if length == 0:
+        return end
+    ux, uy = (end[0] - start[0]) / length, (end[1] - start[1]) / length
+    moved = True
+    while moved:
+        moved = False
+        for line in pieces:
+            for near, far in ((line[0], line[-1]), (line[-1], line[0])):
+                ahead = (near[0] - end[0]) * ux + (near[1] - end[1]) * uy
+                aside = abs((near[0] - end[0]) * uy - (near[1] - end[1]) * ux)
+                beyond = (far[0] - end[0]) * ux + (far[1] - end[1]) * uy
+                if 0 <= ahead <= DASH_GAP and aside <= 1.0 and beyond > ahead:
+                    end, moved = far, True
+    return end
+
+
+def _border_distance(point: Point, box: tuple[float, float, float, float]) -> float:
+    """How far ``point`` is from the nearest side of ``box``, inside or out."""
+    left, top, right, bottom = box
+    x, y = point
+    if left <= x <= right and top <= y <= bottom:
+        return min(x - left, right - x, y - top, bottom - y)
+    dx = max(left - x, 0.0, x - right)
+    dy = max(top - y, 0.0, y - bottom)
+    return (dx * dx + dy * dy) ** 0.5
 
 
 _CELL = 20.0  # points: the grid that keeps find_leaders from trying every line on every callout
