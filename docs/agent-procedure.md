@@ -55,6 +55,9 @@ the job is done. Otherwise the job waits for you:
 2. **The job already has its request and photos.** The request names the machine, says whether
    a new version was asked for, and gives each photo's view and use when there are several. So
    skip `start_run` and `add_input`, and start at step 3 with that `run`.
+   - **A job with a video and no photo** waits with "Waiting for the agent to take frames from
+     the video" (decision 0042). Take its frames first (step 2, item 3, "A video"), then go on
+     from step 2, item 5 (the cut-outs).
 3. **The photo's provenance** is the uploader's text, in the source's title (ending "(uploaded
    through the dashboard)"), and its line in `SOURCES.md`. If the photo is unclear, or its
    provenance is missing, ask the person before building.
@@ -80,6 +83,28 @@ the job is done. Otherwise the job waits for you:
    - the path is relative to the data folder;
    - put the photo's original URL in the title;
    - take `retrieved_at` and the license note from `SOURCES.md`.
+   - **A video** (decision 0042): `add_input` with `input_type` `walkthrough_video` adds an MP4
+     or MOV as a source the twin cites; the generator never reads it. Its frames become the
+     photos:
+     1. `preview_video_frames(run, video, every_s, start_s, end_s)` (the video's source id)
+        writes a contact sheet, a frame every `every_s` seconds, each labelled with its number,
+        time and sharpness as a share of the clip's median (under half: blurred, framed in red).
+        Open it with your Read tool. The first call needs ffmpeg and decodes the whole clip
+        (seconds for a phone clip).
+     2. **Pick one time per view** where the camera stands at that view, the whole machine is in
+        the frame and sharp, and nothing stands in front. Narrow the sheet (`start_s`, `end_s`,
+        a smaller `every_s`) around a corner to choose between neighbours. A frame just past a
+        corner can give a mesh bent in plan (the TM-1's first try, 2026-11-30).
+     3. **Ask the person to review your picks** before adding them (Daniel, 2026-11-30, as for
+        the cut-outs, item 5): name the sheet, and for each view the time, the tile number and
+        what you saw in it; say where no frame holds the whole machine (a narrow aisle). They
+        confirm, give other times, or skip the review, and you go on with your picks. Note
+        their answer in the run's issues if they changed a pick.
+     4. `add_video_frame(run, video, time_s, view, use)` takes the sharpest frame within 0.25 s
+        of `time_s`, files it under `inputs/frames/<clip>/` with its `SOURCES.md` row, and adds
+        it as a photo with its view and use (item 4). It answers with the time taken and how
+        many frames in the window were blurred. From there a frame is a photo: the cut-outs,
+        `set_photo` and generation are the same.
 4. **Several photos: give each its view** (decision 0022). The view says where the camera stood,
    in the **operator's** words, facing the machine's front: `front`, `back`, `operator_left`,
    `operator_right`, the corners `front_operator_left`, `front_operator_right`,

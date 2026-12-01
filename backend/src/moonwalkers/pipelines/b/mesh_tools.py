@@ -176,10 +176,13 @@ def render_points(
 
 
 def write_png(path: Path, image: np.ndarray) -> None:
-    """Write an 8-bit greyscale image (H x W, uint8) as PNG using only the standard library."""
-    if image.dtype != np.uint8 or image.ndim != 2:
-        raise ValueError("write_png expects an H x W uint8 array")
-    height, width = image.shape
+    """Write an 8-bit greyscale (H x W) or RGB (H x W x 3) uint8 image as PNG using only the
+    standard library."""
+    rgb = image.ndim == 3 and image.shape[2] == 3
+    if image.dtype != np.uint8 or not (image.ndim == 2 or rgb):
+        raise ValueError("write_png expects an H x W or H x W x 3 uint8 array")
+    height, width = image.shape[:2]
+    image = np.ascontiguousarray(image)
     raw = b"".join(b"\x00" + image[row].tobytes() for row in range(height))
 
     def chunk(kind: bytes, data: bytes) -> bytes:
@@ -187,7 +190,7 @@ def write_png(path: Path, image: np.ndarray) -> None:
             struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
         )
 
-    header = struct.pack(">IIBBBBB", width, height, 8, 0, 0, 0, 0)
+    header = struct.pack(">IIBBBBB", width, height, 8, 2 if rgb else 0, 0, 0, 0)
     png = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header) + chunk(b"IDAT", zlib.compress(raw, 9))
     Path(path).write_bytes(png + chunk(b"IEND", b""))
 

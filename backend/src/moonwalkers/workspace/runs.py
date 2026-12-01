@@ -211,6 +211,9 @@ class Workspace:
             raise WorkspaceError(
                 f"the request has no machine photo {source_id!r} (its photos: {machine})"
             )
+        before = request.photos.get(source_id)
+        if photo.frame is None and before is not None and before.frame is not None:
+            photo = photo.model_copy(update={"frame": before.frame})  # still that video's frame
         updated = JobRequest.model_validate(
             {**request.model_dump(), "photos": {**request.photos, source_id: photo}}
         )
@@ -326,7 +329,8 @@ def default_data_dir() -> Path:
 
 
 def sha256_of(path: Path) -> str:
-    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+    with Path(path).open("rb") as file:  # streamed: a video is hundreds of MB
+        return hashlib.file_digest(file, "sha256").hexdigest()
 
 
 _PIECE_MODELS: dict[str, TypeAdapter[Any]] = {

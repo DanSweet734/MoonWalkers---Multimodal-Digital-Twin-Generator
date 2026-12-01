@@ -111,6 +111,7 @@ from moonwalkers.pipelines.b.pipeline import (
     size_checks,
 )
 from moonwalkers.usd.exporter import ExportError
+from moonwalkers.video import SHARPEST_WITHIN_S, FFmpegError
 from moonwalkers.workspace import (
     OPEN_STAGES,
     REFERENCE_FILE,
@@ -120,7 +121,10 @@ from moonwalkers.workspace import (
     default_data_dir,
     list_runs,
     sha256_of,
+    video_suffix,
 )
+from moonwalkers.workspace.video import add_video_frame as take_video_frame
+from moonwalkers.workspace.video import preview_video_frames as video_sheet
 
 from .reports import (
     CircleAlongReport,
@@ -129,6 +133,9 @@ from .reports import (
     CutoutPreview,
     DryRunReport,
     FileValidation,
+    FrameAdded,
+    FramesPreview,
+    FrameTile,
     GenerationReport,
     HoleReport,
     InspectionReport,
@@ -159,6 +166,9 @@ fact cited. Follow docs/agent-procedure.md. The usual order is:
 - start_run, then add_input for each machine photo, with its view in the operator's words when
   there are several (decision 0022). Photos uploaded in the dashboard are already a job:
   list_jobs finds it, and you continue it from add_reference_source;
+- a video (decision 0042): add_input with input_type walkthrough_video (or a dashboard upload),
+  preview_video_frames (open its sheet), then add_video_frame for each view: the frame becomes
+  a machine photo, and everything after treats it as one;
 - preview_cutouts (open its sheet): where a photo's cut-out keeps what stands in front of the
   machine or loses part of it, give it a cutout with set_photo (decision 0029), which also
   corrects a view or use;
@@ -183,10 +193,12 @@ EXPECTED_ERRORS: tuple[type[BaseException], ...] = (
     ExportError,
     KnowledgeBaseError,
     FileNotFoundError,
+    FFmpegError,
 )
 # What an open job does next, by the first step it has not done (moonwalkers.workspace.status).
 NEXT_STEPS = {
-    "photo": "add_input with the machine photos (each with its view)",
+    "photo": "add_input with the machine photos (each with its view), or add_video_frame "
+    "with frames of the job's video",
     "notes": "the cited reading notes: add_reference_source, identify_machine, add_fact",
     "mesh": "generate_geometry, then inspect_geometry",
     "spec": "add_joint and set_scale, or the several-part spec tools (set_spec_frame ...)",
@@ -460,6 +472,9 @@ def create_server(
           joints, size checks and the reviewer; the only use for detail). The generator takes
           one photo per view, all sides or all corners; mark extra photos evidence.
         A nameplate or a motor plate is a reference source (add_reference_source), not an input.
+        A video (MP4 or MOV, filed under machines/<machine>/inputs/videos/ with its SOURCES.md
+        row) is input_type walkthrough_video, with no view or use: its frames become photos
+        with preview_video_frames and add_video_frame (decision 0042).
         A document goes to Pipeline A, C or D by its input type, and is refused while that
         pipeline is not in (decision 0021)."""
         with guarded():
@@ -477,6 +492,9 @@ def create_server(
                 )
             run_dir = ws.run_dir(run)
             file = ws.data_file(path)
+            if input_type == InputType.WALKTHROUGH_VIDEO:
+                with file.open("rb") as head:
+                    video_suffix(head.read(12))  # an MP4 or MOV, by its first bytes
             source = Source(
                 source_id=source_id,
                 kind="file",
@@ -556,6 +574,90 @@ def create_server(
                 sheet=str(done.sheet),
                 photos=[describe_cutout(name, info) for name, info in done.done.items()],
                 seconds=done.seconds,
+            )
+
+    # ----------------------------------------------------------------- video frames (0042)
+    @server.tool(annotations=LOCAL_WRITE)
+    def preview_video_frames(
+        run: str,
+        video: str,
+        every_s: float = 1.0,
+        start_s: float = 0.0,
+        end_s: float | None = None,
+    ) -> FramesPreview:
+        """Show a video of the run as frames (decision 0042): writes <run>/frames/<video>.png,
+        a frame every every_s seconds from start_s to end_s, each the sharpest within 0.25 s of
+        its time (the frame add_video_frame would take), labelled '#n time' with its sharpness
+        as a share of the clip's median; under half is blurred, framed in red. The first call
+        decodes the whole video (seconds for a phone clip, needs ffmpeg) and keeps the scan.
+        Open the sheet, find where the camera stood for each view you want (the whole machine
+        in frame, sharp, nothing in front), then add_video_frame at that time."""
+        with guarded():
+            run_dir = ws.run_dir(run)
+            done = video_sheet(ws, run_dir, video, every_s, start_s, end_s)
+            tiles = [
+                FrameTile(
+                    number=n,
+                    time_s=round(p.frame.time_s, 3),
+                    sharpness_pct=round(p.share * 100),
+                    blurred=p.blurred,
+                )
+                for n, p in enumerate(done.picks, start=1)
+            ]
+            blurred = sum(t.blurred for t in tiles)
+            return FramesPreview(
+                run=run,
+                video=video,
+                sheet=str(done.sheet),
+                duration_s=round(done.scan.duration_s, 3),
+                frames_in_video=len(done.scan.frames),
+                blurred_share=round(done.blurred_share, 3),
+                tiles=tiles,
+                seconds=done.seconds,
+                note=f"{len(tiles)} frames shown, {blurred} of them blurred. Next: add_video_frame "
+                "with a tile's time and the view in the operator's words.",
+            )
+
+    @server.tool(annotations=LOCAL_WRITE)
+    def add_video_frame(
+        run: str,
+        video: str,
+        time_s: float,
+        view: PhotoView,
+        use: PhotoUse | None = None,
+        sharpest_within_s: float = SHARPEST_WITHIN_S,
+        source_id: str | None = None,
+    ) -> FrameAdded:
+        """Take a frame of the run's video as a machine photo (decision 0042): the sharpest
+        frame within sharpest_within_s of time_s (0: the nearest frame), saved full size as a
+        PNG under machines/<machine>/inputs/frames/<clip>/ with its SOURCES.md row (the video,
+        its SHA-256, the frame's time and the ffmpeg build), and added to the request with its
+        view and use as add_input adds a photo (decision 0022: the operator's words; one frame
+        per view for the generator, all sides or all corners). The photo's entry keeps the video
+        and time. Then preview_cutouts, set_photo and the rest as for any photo. Refused once
+        the run has generated."""
+        with guarded():
+            run_dir = ws.run_dir(run)
+            done = take_video_frame(
+                ws, run_dir, video, time_s, view, use, sharpest_within_s, source_id
+            )
+            entry = done.request.photos[done.source.source_id]
+            p = done.pick
+            plan = check_photos(done.request.sources, done.request.photos)
+            return FrameAdded(
+                run=run,
+                source=done.source,
+                view=entry.view,
+                use=entry.use,
+                asked_s=time_s,
+                time_s=round(p.frame.time_s, 6),
+                sharpness_pct=round(p.share * 100),
+                blurred=p.blurred,
+                nearby=p.nearby,
+                nearby_blurred=p.nearby_blurred,
+                already_filed=done.saved.already_saved,
+                inputs=[s.source_id for s in done.request.sources],
+                generator_input=generator_input(plan),
             )
 
     # -------------------------------------------------------------------- reading notes

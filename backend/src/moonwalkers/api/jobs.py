@@ -7,6 +7,10 @@ it at once and the job says so. Otherwise the job waits for the agent, Claude Co
 with ``list_jobs`` and builds it through the MCP tools. The API never runs the 3D generator: it
 only sets a photo's cut-out and runs the cut-out preview (decision 0041), seconds of the
 generator job's first step.
+
+A video uploaded with the photos, or alone (decision 0042), is streamed to the machine's
+``inputs/videos/`` and added as a ``walkthrough_video`` source. The agent then takes its frames as
+photos (``preview_video_frames``, ``add_video_frame``); the API never runs ffmpeg.
 """
 
 from __future__ import annotations
@@ -40,6 +44,7 @@ from moonwalkers.workspace import (
     run_outputs,
     run_status,
     save_photo,
+    save_video,
 )
 
 from .context import ApiContext, Context, expected_errors
@@ -50,6 +55,7 @@ FOLDER = r"^[a-z0-9]+(?:-[a-z0-9]+)*$"
 RUN_NAME = r"^[A-Za-z0-9][A-Za-z0-9._-]*$"
 # [INFERENCE] Enough for four views and the close-ups a manual adds (the T33901 run has 24).
 MAX_PHOTOS = 32
+MAX_VIDEOS = 4  # [INFERENCE] two circles a machine on 2026-11-19, and a close-up or two
 
 
 @router.get("")
@@ -69,14 +75,19 @@ def create_job(
     ctx: Context,
     manufacturer: Annotated[str, Form(min_length=1, max_length=100)],
     model: Annotated[str, Form(min_length=1, max_length=100)],
-    photo: list[UploadFile],
+    photo: list[UploadFile] | None = None,
     origin: Annotated[
-        list[str],
+        list[str] | None,
         Form(
             description="where each photo came from, in the photos' order: a URL, or who took "
             "it, where and when",
         ),
-    ],
+    ] = None,
+    video: list[UploadFile] | None = None,
+    video_origin: Annotated[
+        list[str] | None,
+        Form(description="where each video came from, in the videos' order (decision 0042)"),
+    ] = None,
     view: Annotated[
         list[str] | None,
         Form(
@@ -94,10 +105,23 @@ def create_job(
     ] = None,
     new_version: Annotated[bool, Form()] = False,
 ) -> JobDetail:
-    """Upload machine photos (JPEG or PNG) to start a job for the named machine. Several photos
-    each need a view; all are checked before anything is saved."""
-    if not 1 <= len(photo) <= MAX_PHOTOS:
-        raise HTTPException(422, f"upload 1 to {MAX_PHOTOS} photos")
+    """Upload machine photos (JPEG or PNG), videos (MP4 or MOV, decision 0042), or both, to
+    start a job for the named machine. Several photos each need a view; all are checked before
+    anything is saved. A video waits for the agent, which takes its frames as photos. One
+    license note applies to every file, or give one per photo."""
+    photo, origin, videos = photo or [], origin or [], video or []
+    video_origins = video_origin or []
+    if len(photo) > MAX_PHOTOS or len(videos) > MAX_VIDEOS or not (photo or videos):
+        raise HTTPException(
+            422, f"upload 1 to {MAX_PHOTOS} photos, up to {MAX_VIDEOS} videos, or both"
+        )
+    if len(video_origins) != len(videos):
+        raise HTTPException(
+            422, f"give one origin per video ({len(videos)}), not {len(video_origins)}"
+        )
+    for text in video_origins:
+        if not 1 <= len(text.strip()) <= 500:
+            raise HTTPException(422, "each video's origin must be 1 to 500 characters")
     count = len(photo)
     views, uses = view or [], use or []
     notes = license_note or []
@@ -107,6 +131,7 @@ def create_job(
         raise HTTPException(422, f"give one view and one use per photo ({count}), or none")
     if len(notes) not in (0, 1, count):
         raise HTTPException(422, f"give one license note, or one per photo ({count})")
+    video_note = (notes[0].strip() or None) if len(notes) == 1 else None
     if any(u.strip() and not (views[i].strip() if views else "") for i, u in enumerate(uses)):
         raise HTTPException(422, "give each photo's view along with its use")
     for text in origin:
@@ -151,6 +176,19 @@ def create_job(
         ]
         check_photos(planned, given)  # the views as a whole, before anything is saved
         machine_dir = ws.machine_dir(manufacturer, model)
+        # Videos first: one refused (too large, not a video) leaves no photo saved.
+        saved_videos = [
+            save_video(
+                machine_dir,
+                upload.file,
+                upload.filename or "video",
+                video_origins[i],
+                video_note,
+                now,
+                ctx.max_video_bytes,
+            )
+            for i, upload in enumerate(videos)
+        ]
         saved = [
             save_photo(machine_dir, data, name, origin[i], note_for[i], now)
             for i, (name, data) in enumerate(files)
@@ -170,6 +208,23 @@ def create_job(
                     license_note=note_for[i],
                 ),
                 given.get(ids[i]),
+            )
+        for i, item in enumerate(saved_videos):
+            video_id = f"src-video-{item.sha256[:12]}"
+            if any(s.source_id == video_id for s in ws.request(run_dir).sources):
+                continue  # the same video chosen twice
+            ws.add_input(
+                run_dir,
+                Source(
+                    source_id=video_id,
+                    kind="file",
+                    input_type=InputType.WALKTHROUGH_VIDEO,
+                    uri=ws.relative(item.path),
+                    title=f"{' '.join(video_origins[i].split())} (uploaded through the dashboard)",
+                    sha256=item.sha256,
+                    retrieved_at=now,
+                    license_note=video_note,
+                ),
             )
         reused = ctx.orchestrator().reuse(ws.request(run_dir))
         if reused is not None:

@@ -22,6 +22,7 @@ from .photos import (
     InputPhoto,
     PhotoUse,
     PhotoView,
+    VideoFrame,
 )
 from .router import ROUTES, route
 
@@ -46,5 +47,6 @@ __all__ = [
     "PipelineUnavailableError",
     "TwinNotFoundError",
     "UnidentifiedMachineError",
+    "VideoFrame",
     "route",
 ]

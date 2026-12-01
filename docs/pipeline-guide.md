@@ -20,6 +20,10 @@ pipeline runs is decision 0021, still to be agreed with you. Its questions for y
 rules as a JSON Schema are in `pipeline_result.schema.json` beside it.
 - **Sources.** `sources` are the job's inputs that the router gave you. You may add others you
   read, such as a web page you fetched, to `result.sources`.
+  - **Videos go to Pipeline B, not to yours** (`orchestrator/router.py`): a `walkthrough_video`
+    is a source Pipeline B cites, and the frames the agent takes from it are `machine_photo`
+    sources with the video and time in the request (decision 0042). A nameplate seen in a video
+    reaches Pipeline A only when someone files a frame or photo of it as a `nameplate_photo`.
 - **Citations.** Every fact, joint and control behaviour cites at least one source:
   `Citation(source_id, locator, quote)`.
   - The locator is where in the source, for example `"PDF p. 8"`, with the PDF's page number.

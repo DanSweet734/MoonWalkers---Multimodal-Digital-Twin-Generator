@@ -85,6 +85,13 @@ class JobRequest(BaseModel):
             raise ValueError(
                 f"photos names {unknown}, which are not machine photos among the request's sources"
             )
+        videos = {s.source_id for s in self.sources if s.input_type == InputType.WALKTHROUGH_VIDEO}
+        for source_id, photo in self.photos.items():
+            if photo.frame is not None and photo.frame.video not in videos:
+                raise ValueError(
+                    f"photo {source_id!r} is a frame of {photo.frame.video!r}, which is not a "
+                    f"video among the request's sources ({sorted(videos)}; decision 0042)"
+                )
         return self
 
 

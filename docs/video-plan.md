@@ -591,14 +591,145 @@ path that exists. **Proposed shape** (a decision record, 0042):
   - built as a new version through the chat's script route, dry-run first;
   - compared with v3 on the scorecard;
   - its joints and programs carry over from v3's facts.
-- [ ] Decision 0042; code, tests; docs (tool guide, procedure, pipeline guide on the input type)
-- [ ] The TM-1 from video frames, dry-run, built; **Daniel's check** in Isaac Sim, levels 1-3
-- [ ] Pull request; stop
+- [x] Decision 0042; code, tests; docs (tool guide, procedure, pipeline guide on the input type)
+- [x] The TM-1 from video frames, dry-run, built; **Daniel's check** in Isaac Sim, levels 1-3
+  (v7 and v8, 2026-11-30; "Video frames as photos", below)
+- [x] Pull request; stop
 
 **Measured by:**
 - the scorecard against `haas/tm1@v3`: the photo match on the same photos of 2026-11-05, the
   sizes, and the back's shape against the new back photos;
 - how many frames per view had to be skipped for blur.
+
+### Hand-off (2026-11-26, from the Phase 2 chat)
+- **Start** on branch `feat/video-phase-3-video-frames`, cut from `main` at `efdf90d` (PR #41
+  merged on Daniel's word, 2026-11-26). Its first commit is this hand-off, with v6's record (below).
+  `feat/video-phase-2-agent-run` is kept (no word to delete it). Stop for review with a pull
+  request; merge only on Daniel's word.
+- **Read first:** CLAUDE.md's "Current phase"; this hand-off and Phase 3's shape above; the
+  research note [2026-11-18-video-input-options.md](research/2026-11-18-video-input-options.md)
+  (route A, and its update of 2026-11-25: ffmpeg 9.0.2 on the PATH, the footage's blur);
+  decisions 0022 (photo views and uses), 0029 and 0041 (cut-outs), 0039 (the scorecard);
+  Phase 2's "The second agent run" (the scorecard of v5 and its ten tool gaps).
+
+#### What Phase 2 left
+- **`haas/tm1@v5`** (the agent's, run `2026-11-25_run-001`): levels 1-3 met in Daniel's check;
+  **approved by Daniel in the dashboard** (2026-11-26), so a request reuses v5, not v3. Its one
+  measured fault is the hold (the arm's 10000 and 200): the head rests 0.64 mm low, O40001's tip
+  runs 0.645 mm off its path.
+- **`haas/tm1@v6`** (run `2026-11-26_run-001`): v5 with decision 0034's hold (100000, 632.5) and
+  nothing else, built by the Phase 2 chat on Daniel's "We can build v6 with decision 0034's hold
+  if you think that's best" (2026-11-26), from
+  `data/machines/haas-tm1/part_cutting/2026-11-26_spec/compose_v6.py`. It is **stored, as needs
+  review**. Its state:
+  - **Checks:** dry run clean. Both validators are clean on its five files.
+  - **The same as v5:** the quotes (61 found, 1 on another page, 0 missing), the scorer's figures,
+    and O40001's `program.nc` and `program.json`. `trajectory.json` differs only in the hold.
+  - **At rest, headless** (Isaac Sim 6.2.0): the head holds at -0.0135 mm, where v5 sags
+    -0.6445 mm in the same trial.
+  - **Daniel's Isaac Sim check (2026-11-30, recorded in its `RUN.md`):** "all stayed still and
+    the z_axis move looked smooth"; O40001 "All looked normal and good."
+    - At rest the head holds at -0.0135 mm, and at Z's top it sits 0.0137 mm low.
+    - `control compare` on `program_2026-11-30_143542.csv`: the tip within **0.014 mm** of the
+      path while cutting (v5 0.645, v3 0.017), every block on time within 0.01 s.
+    - It trails the plan by up to 1.842 mm as Z rises at the rapid (v3 1.84).
+  - **Reuse:** a request reuses the newest approved version, so v5 until Daniel approves v6.
+- **The hold check** (Phase 2's tool gap 1: nothing estimates a `hold_drive`'s sag in
+  `preview_twin` or `dry_run_twin`): Daniel, 2026-11-26: "Let's do you recommendation on the hold
+  check once we come across it in the road map." Not this phase's job unless a build here needs
+  it; the plan's tool-gap work is where it goes. **Every build in this phase sets decision 0034's
+  hold** in its spec.
+- **Why the runner sometimes does not start** (Phase 2, tool gap 10). It failed on the first try
+  at v5's program (2026-11-26) and again at v6's (2026-11-30). The cause is confirmed in Isaac
+  Sim's source:
+  - Opening a file resets SimulationManager (`_on_stage_opened` calls
+    `_reset(reset_callbacks=True)`). That clears every callback and starts the callback ids again.
+  - `isaac_runner.py`, `usd/isaac_recorder.py` and `isaac_controls.py` keep their old id in
+    `builtins`. When re-run, each "stops the earlier" one by deregistering that id. After a new
+    file is opened, the id can belong to the other script.
+  - On 2026-11-30 the recorder, re-run after `twin.usdc`, deregistered id 2, which was the
+    runner's. The runner's own re-run then logged "Unable to deregister callback with uid '2'".
+  - A fresh session (v5's repeat) or running both scripts again (v6's) worked.
+  - `API = "omni.physx"` is not the fix: it starts the runner's clock one step from the
+    recorder's (0.142 mm against the plan at the feed).
+  - **The fix** is to keep the stage's id with the handle and skip deregistering when the stage
+    has changed. It is small, and not yet built: Daniel decides where it goes. Until then,
+    after opening another file, run the runner and the recorder twice before Play.
+
+#### What Phase 3 should know before designing
+- **The photo match needs one key** (Phase 2's tool gap 8). `score.photo_scores` fits a twin to
+  its own run's `generator/prepared` cut-outs. A twin built from video frames has frames there, not
+  the photos of 2026-11-05, so the plan's measure ("the photo match on the same photos of
+  2026-11-05") needs the twin fitted to another run's prepared photos. Phase 2 did that with a
+  scratch script calling `part_views.fit_fed_photos(scene, <other run>/generator/prepared,
+  spec.yaw_deg)`; on v3's drawn cut-outs v3 scores 0.751, 0.797, 0.842, v5 0.750, 0.769, 0.830.
+  An option on the scorer (a prepared folder to fit to) would make it a measure [INFERENCE].
+- **The footage** (`data/machines/haas-tm1/inputs/videos/`, with their rows in `SOURCES.md`): two full
+  circles, portrait 4K at about 60 fps: `20261119_133809.mp4` (27.7 s, chest height) and
+  `20261119_133841.mp4` (30.1 s, higher, over the guards onto the table). 2-11% of sampled frames
+  fall under half the clip's median sharpness (the research note's update). The stool of
+  2026-11-05 is gone; the CAUTION panel still stands at the pendant's side.
+- **The generator** takes up to four views (decision 0022) and fits each to 800 pixels
+  (`part_views.fit_photo`), so a 4K frame costs no more than a photo there.
+- **ffmpeg** is called as a program found on the PATH, as the generator is (question 5): no
+  package added. It is not on the teammates' machines; tests skip without it or use a tiny clip.
+- **Version numbers:** v6 is stored, so the TM-1 from video will be `haas/tm1@v7`. Build it by
+  the chat's script route, dry-run first, as the plan says. Its scorecard sits beside v3, v5 and
+  v6: v6 is the like-for-like photo-built reference, with the same hold.
+- **The next free decision number is 0042.**
+- **Beside the phase:** the lab's iRC program may come the week of 2026-11-30 (its own small pull
+  request, "Beside the phases"); the advisors' page of the plan is due that week, for the meeting
+  of 2026-12-03 [INFERENCE: the next Thursday] (Daniel, 2026-11-25).
+- **The quick suite:** 926 passed at `main` after Phase 1; Phase 2 changed no code.
+
+### Video frames as photos (2026-11-30)
+The record: [decision 0042](decisions/0042-a-video-as-a-source-of-photos.md) (its "As built" and
+the update on reviewing frames), [worklog 2026-11-30](worklog/2026-11-30.md), the research note's
+update of 2026-11-30, and the runs' `RUN.md` files (Daniel's checks).
+- **Built:** `moonwalkers.video` (ffmpeg found through `MOONWALKERS_FFMPEG` or the PATH; the
+  sharpness scan, the contact sheet with its own bitmap font); `workspace/video.py`; the MCP
+  tools `preview_video_frames` and `add_video_frame` (30 tools); `add_input` and the dashboard's
+  upload take an MP4 or MOV; Pipeline B cites the video and each frame's time; the job page shows
+  each frame's video and time; the scorer's `--photos <run>` (Phase 2's tool gap 8, closed).
+- **The TM-1 from video:** four corner frames of the two circles of 2026-11-19, three fed and one
+  evidence; no frame chosen had to be passed over for blur (the plan's measure: 0 per view). A
+  first try (`2026-11-30_run-001`, the front left at 14.0 s) gave a mesh bent
+  in plan and was not built.
+  - **`haas/tm1@v7`** (run `2026-11-30_run-002`, `part_cutting/2026-11-30_spec/compose_v7.py`):
+    SAM cut-outs with edits set by script; yaw 0 and scale by the cited 64 in depth (departures
+    from 6(a), in decision 0042). Daniel's check: levels 1-3 met on the numbers (rest -0.0135 mm,
+    O40001's tip within 0.014 mm of the path); flaws: both sides open, the table's guard floating
+    in two pieces, no pendant.
+  - **`haas/tm1@v8`** (run `2026-11-30_run-003`, `compose_v8.py`): Daniel's touched-up cut-outs;
+    the whole generated table cut away; labelled stand-ins for the side guards and the pendant
+    (Daniel's choice). **Daniel's check (2026-11-30):** "nothing moves nothing looks to be
+    floating"; the slide check "normal and nothing looked to be clipping"; O40001 "looked good"
+    in a fresh session (the tip within 0.014 mm of the path, every block within 0.01 s). Lost:
+    "the shield around the carousel got deleted": v8's carousel cut took the generated drum,
+    which v6's and v7's meshes kept. Both versions need review in the dashboard.
+- **The scorecard** (silhouette IoU; sizes against the cited ones):
+
+  | | v8 | v7 | v6 | v3 |
+  |---|---|---|---|---|
+  | v3's three photos of 2026-11-05 | 0.745, 0.804, 0.793 | 0.713, 0.800, 0.724 | 0.750, 0.769, 0.832 | 0.751, 0.797, 0.842 |
+  | the back photos 133737, 133756 | 0.454, 0.633 | 0.458, 0.610 | 0.478, 0.631 | 0.490, 0.662 |
+  | width against the cited | +2.8% | -9.4% | | |
+
+  On v3's own photos, v8 (from video frames) is within 0.007 of v3 on two and 0.049 under it on
+  the third; all four versions are under 0.67 on the back photos, which none was fed.
+
+**For the next phase** (Daniel chooses Phase 4 at this review):
+- **The carousel's shield:** a fixed stand-in drum, or a narrower carousel cut that leaves the
+  generated drum on the frame (v9, when the TM-1 is next built).
+- **Picking frames automatically** [INFERENCE, not built]: rank the sheet's frames by how much of
+  the frame the cut-out fills and whether it touches the edges, then sharpness, then spacing
+  round the machine. Until then the agent picks and the person reviews (Daniel, 2026-11-30;
+  decision 0042's update; the procedure, step 2, item 3).
+- **Filming advice for the next visit** [INFERENCE, from these clips]: landscape, or far enough
+  back that the whole machine is in the frame; a second's pause at each corner.
+- **Still open:** the runner's stale callback id (restart Isaac Sim before a program check);
+  the hold check (Phase 2's gap 1); the photo overlays' cameras are orthographic (Phase 2's
+  gap 4: they could not place the pendant from the close frames).
 
 ## Phase 4 (if time allows) - A second machine from video, or SAM 2 across frames
 For Daniel to choose at Phase 3's review, from what it shows:

@@ -450,3 +450,42 @@ def test_the_same_photo_twice_is_refused(api: Api) -> None:
     response = several(api, twice, origin=["a", "b"], view=["front", "back"])
     assert response.status_code == 422
     assert "the same photo was chosen twice" in response.json()["detail"]
+
+
+# ------------------------------------------------------------------------------- videos (0042)
+MP4 = b"\x00\x00\x00\x20ftypisom\x00\x00\x02\x00" + b"\x00" * 200
+
+
+def test_an_uploaded_video_starts_a_job_that_waits_for_the_agent_to_take_frames(
+    tmp_path: Path, clock
+) -> None:
+    data_dir = tmp_path / "data"
+    (data_dir / "machines").mkdir(parents=True)
+    app = create_app(
+        Workspace(data_dir, clock),
+        JsonKnowledgeBase(data_dir / "kb"),
+        clock,
+        dashboard_dir=None,
+        max_upload_bytes=1000,
+        max_video_bytes=500,
+    )
+    client = TestClient(app, base_url=LOCAL, headers={CLIENT_HEADER: "tests"})
+    fields = {"manufacturer": "Haas Automation", "model": "TM-1", "video_origin": "Filmed by D"}
+
+    def post(data: bytes, form: dict[str, str] = fields):
+        return client.post("/api/jobs", data=form, files={"video": ("circle.mp4", data)})
+
+    assert post(MP4 + b"x" * 500).status_code == 413
+    assert post(b"not a video, only bytes").status_code == 415
+    assert post(MP4, {"manufacturer": "Haas Automation", "model": "TM-1"}).status_code == 422
+    assert not list((data_dir / "machines" / "haas-tm1" / "inputs" / "videos").iterdir())
+
+    response = post(MP4)
+    assert response.status_code == 201, response.text
+    job = response.json()["job"]
+    assert (job["stage"], job["photo"], job["photos"]) == ("waiting_for_agent", None, [])
+    assert [v["input_type"] for v in job["videos"]] == ["walkthrough_video"]
+    assert job["videos"][0]["title"] == "Filmed by D (uploaded through the dashboard)"
+    assert (data_dir / job["videos"][0]["uri"]).read_bytes() == MP4
+    sources = (data_dir / "machines/haas-tm1/inputs/SOURCES.md").read_text(encoding="utf-8")
+    assert "| videos/" in sources and "Filmed by D" in sources

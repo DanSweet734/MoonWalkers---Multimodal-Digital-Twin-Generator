@@ -9,7 +9,17 @@ The agent's MCP tools and the API read and write the same files, laid out as dat
 """
 
 from .files import RunFile, run_images, run_outputs
-from .inputs import SavedPhoto, UnsupportedPhotoError, photo_suffix, save_photo
+from .inputs import (
+    SavedPhoto,
+    UnsupportedPhotoError,
+    UnsupportedVideoError,
+    VideoTooLargeError,
+    photo_suffix,
+    save_frame,
+    save_photo,
+    save_video,
+    video_suffix,
+)
 from .runs import (
     REFERENCE_FILE,
     SPEC_PARTS_FILE,
@@ -41,6 +51,8 @@ __all__ = [
     "SavedPhoto",
     "SpecState",
     "UnsupportedPhotoError",
+    "UnsupportedVideoError",
+    "VideoTooLargeError",
     "Workspace",
     "WorkspaceError",
     "default_data_dir",
@@ -49,6 +61,9 @@ __all__ = [
     "run_images",
     "run_outputs",
     "run_status",
+    "save_frame",
     "save_photo",
+    "save_video",
     "sha256_of",
+    "video_suffix",
 ]

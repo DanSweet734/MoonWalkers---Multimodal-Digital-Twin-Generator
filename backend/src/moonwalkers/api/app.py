@@ -30,7 +30,7 @@ from moonwalkers.kb import JsonKnowledgeBase, KnowledgeBase
 from moonwalkers.workspace import OPEN_STAGES, Workspace, default_data_dir, list_runs
 
 from . import files, jobs, sources, twins
-from .context import MAX_UPLOAD_BYTES, ApiContext, Context, default_cutter
+from .context import MAX_UPLOAD_BYTES, MAX_VIDEO_BYTES, ApiContext, Context, default_cutter
 from .models import ApiStatus
 from .security import LOCAL_HOSTS, guard_writes
 
@@ -64,6 +64,7 @@ def create_app(
     dashboard_dir: Path | None = DASHBOARD_DIR,
     allowed_hosts: Sequence[str] = LOCAL_HOSTS,
     max_upload_bytes: int = MAX_UPLOAD_BYTES,
+    max_video_bytes: int = MAX_VIDEO_BYTES,
     cutter: Callable[[], ImageTo3DGenerator | None] = default_cutter,
 ) -> FastAPI:
     """The app for one data folder (by default the one the MCP server uses). ``cutter`` gives
@@ -83,6 +84,7 @@ def create_app(
         kb=kb or JsonKnowledgeBase(data_dir / "kb"),
         clock=clock,
         max_upload_bytes=max_upload_bytes,
+        max_video_bytes=max_video_bytes,
         cutter=cutter,
     )
     app.add_middleware(BaseHTTPMiddleware, dispatch=guard_writes)

@@ -23,9 +23,12 @@ export interface ApiStatus {
 export interface Body_create_job_api_jobs_post {
   manufacturer: string
   model: string
-  photo: string[]
+  photo?: string[] | null
   /** where each photo came from, in the photos' order: a URL, or who took it, where and when */
-  origin: string[]
+  origin?: string[] | null
+  video?: string[] | null
+  /** where each video came from, in the videos' order (decision 0042) */
+  video_origin?: string[] | null
   /** each photo's view, in the operator's words (decision 0022); needed when there are several photos: front, operator_right, back, operator_left, front_operator_left, front_operator_right, back_operator_right, back_operator_left, detail */
   view?: string[] | null
   /** each photo's use: generator or evidence (default from its view) */
@@ -158,6 +161,8 @@ export interface JobPhoto {
   mask?: string | null
   /** none: no preview showed this photo; current: the preview used the cut-out saved now; stale: the cut-out changed since */
   preview?: 'none' | 'current' | 'stale'
+  /** when the photo is a frame of one of the job's videos: which, and when (decision 0042) */
+  frame?: VideoFrame | null
 }
 
 /** Returned to the user/agent when a job finishes. */
@@ -307,6 +312,8 @@ export interface RunStatus {
   photo: Source | null
   /** every machine photo */
   photos?: JobPhoto[]
+  /** the job's videos, whose frames the agent takes as photos (decision 0042) */
+  videos?: Source[]
   stage: 'no_photo' | 'waiting_for_agent' | 'in_progress' | 'built' | 'reused' | 'unreadable'
   stage_label: string
   /** the twin this job built or reused */
@@ -410,4 +417,13 @@ export interface ValidationError {
   type: string
   input?: unknown
   ctx?: Record<string, unknown>
+}
+
+/** Where a photo came from when it is a frame of a video in the same request (decision 0042): the video's source id and the frame's own timestamp, ``pts`` in the stream's ``time_base``, which takes the same frame again (``moonwalkers.video``). ``asked_s`` is the time asked for, when the sharpest frame near it was taken instead. */
+export interface VideoFrame {
+  video: string
+  time_s: number
+  pts: number
+  time_base: string
+  asked_s?: number | null
 }

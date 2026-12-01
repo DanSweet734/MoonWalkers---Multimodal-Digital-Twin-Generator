@@ -20,9 +20,16 @@ from moonwalkers.kb import AlreadyExistsError, KnowledgeBase
 from moonwalkers.orchestrator import Orchestrator, TwinNotFoundError
 from moonwalkers.pipelines import default_pipelines
 from moonwalkers.pipelines.b.pipeline import RunFolderConflict
-from moonwalkers.workspace import UnsupportedPhotoError, Workspace
+from moonwalkers.workspace import (
+    UnsupportedPhotoError,
+    UnsupportedVideoError,
+    VideoTooLargeError,
+    Workspace,
+)
 
 MAX_UPLOAD_BYTES = 25 * 1024 * 1024  # [INFERENCE] ample for one photo; the HA5C's is 454 KB
+# [INFERENCE] Decision 0042: the longest clip of 2026-11-19 is 38.8 s and about 350 MB (4K, 60 fps).
+MAX_VIDEO_BYTES = 1024 * 1024 * 1024
 
 
 def default_cutter() -> ImageTo3DGenerator | None:
@@ -39,6 +46,7 @@ class ApiContext:
     kb: KnowledgeBase
     clock: Clock = utc_now
     max_upload_bytes: int = MAX_UPLOAD_BYTES
+    max_video_bytes: int = MAX_VIDEO_BYTES
     cutter: Callable[[], ImageTo3DGenerator | None] = default_cutter
     # Endpoints run in worker threads; one write at a time keeps the files consistent. The MCP
     # server is another process with its own lock, and writes other files (decision 0014).
@@ -82,7 +90,9 @@ def expected_errors() -> Iterator[None]:
         raise HTTPException(404, str(exc)) from exc
     except (RunFolderConflict, AlreadyExistsError) as exc:
         raise HTTPException(409, str(exc)) from exc
-    except UnsupportedPhotoError as exc:
+    except VideoTooLargeError as exc:
+        raise HTTPException(413, str(exc)) from exc
+    except (UnsupportedPhotoError, UnsupportedVideoError) as exc:
         raise HTTPException(415, str(exc)) from exc
     except GeneratorError as exc:  # the cut-out preview's job failed (decision 0041)
         raise HTTPException(

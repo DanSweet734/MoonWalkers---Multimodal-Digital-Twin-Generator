@@ -30,7 +30,10 @@ samples' spacing, which ``SHAPE_SAMPLES`` keeps near a millimetre on an arm's li
 Run from ``backend/``::
 
     uv run python -m moonwalkers.pipelines.b.score RUN --maker FILE [--recording CSV ...]
-        [--no-photos] [--data DATA]
+        [--no-photos | --photos OTHER_RUN] [--data DATA]
+
+``--photos`` fits the twin to another run's fed photos (its ``generator/prepared`` cut-outs and
+its turn), so twins built from different photos are matched against the same ones.
 
 It writes ``RUN/score/score.json`` and ``RUN/score/SCORE.md``, and may be run again (with new
 recordings, say): the score is not part of the build, which stays as it was written.
@@ -448,10 +451,23 @@ def size_scores(spec: PartsSpec, scale: float, reference_path: Path) -> list[Siz
     return scores
 
 
-def photo_scores(run_dir: Path, spec: PartsSpec, scale: float) -> list[PhotoScore]:
+def photo_scores(
+    run_dir: Path, spec: PartsSpec, scale: float, photos_from: Path | None = None
+) -> list[PhotoScore]:
+    """The twin fitted to its own run's fed photos, or to ``photos_from``'s (another run of the
+    same machine; the video plan's Phase 3, decision 0042): that run's prepared cut-outs, each
+    searched for around where that run's grid and turn (``yaw_deg``) put its camera."""
     mesh = oriented_mesh(generated_mesh(run_dir), spec)
     scene, _ = twin_scene(mesh, spec, scale)
-    fitted = fit_fed_photos(scene, run_dir / GENERATOR_DIR / "prepared", spec.yaw_deg)
+    yaw = spec.yaw_deg
+    prepared = run_dir / GENERATOR_DIR / "prepared"
+    if photos_from is not None:
+        other = read_geometry_spec(Path(photos_from) / SPEC_FILE)
+        yaw = other.yaw_deg
+        prepared = Path(photos_from) / GENERATOR_DIR / "prepared"
+        if not prepared.is_dir():
+            raise FileNotFoundError(f"{photos_from} has no generator/prepared folder")
+    fitted = fit_fed_photos(scene, prepared, yaw)
     return [
         PhotoScore(f.slot, f.fit.azimuth_deg, f.fit.elevation_deg, round(f.fit.iou, 4))
         for f in fitted
@@ -632,6 +648,7 @@ def score_run(
     maker: MakerModel | None,
     recordings: Sequence[Path] = (),
     photos: bool = True,
+    photos_from: Path | None = None,
 ) -> Score:
     run_dir, data_dir = Path(run_dir).resolve(), Path(data_dir).resolve()
     twin_id, result = built_result(run_dir, data_dir)
@@ -643,7 +660,13 @@ def score_run(
     score = Score(twin=twin_id, run=run_dir.relative_to(data_dir).as_posix())
     score.sizes = size_scores(spec, scale, run_dir / REFERENCE_FILE)
     if photos:
-        score.photos = photo_scores(run_dir, spec, scale)
+        score.photos = photo_scores(run_dir, spec, scale, photos_from)
+        if photos_from is not None:
+            score.notes.append(
+                "Photo match against the fed photos of "
+                f"{Path(photos_from).resolve().relative_to(data_dir).as_posix()} (--photos), "
+                "not this run's own."
+            )
     else:
         score.notes.append("Photo match not measured (--no-photos).")
     if maker is not None:
@@ -747,6 +770,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         "--recording", type=Path, nargs="+", action="extend", default=[], help="joint recordings"
     )
     parser.add_argument("--no-photos", action="store_true", help="skip the photo match")
+    parser.add_argument(
+        "--photos",
+        type=Path,
+        help="another run of the same machine: fit the twin to its fed photos' cut-outs instead "
+        "of this run's (decision 0042)",
+    )
     parser.add_argument("--data", type=Path, help="data folder (default: from the run folder)")
     args = parser.parse_args(argv)
     run_dir = args.run_dir.resolve()
@@ -756,7 +785,14 @@ def main(argv: Sequence[str] | None = None) -> int:
         if args.maker
         else None
     )
-    score = score_run(run_dir, data_dir, maker, args.recording, photos=not args.no_photos)
+    score = score_run(
+        run_dir,
+        data_dir,
+        maker,
+        args.recording,
+        photos=not args.no_photos,
+        photos_from=args.photos.resolve() if args.photos else None,
+    )
     data, report = write_score(score, run_dir / SCORE_DIR)
     sys.stdout.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
     print(format_score(score))

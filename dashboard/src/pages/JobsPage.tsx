@@ -78,6 +78,7 @@ export function JobsPage() {
 
 function NewJobForm() {
   const [photos, setPhotos] = useState<ChosenPhoto[]>([])
+  const [videos, setVideos] = useState<ChosenVideo[]>([]) // decision 0042: the agent takes frames
   const [repeated, setRepeated] = useState<string[]>([])
   const urls = useRef<string[]>([])
   const [busy, setBusy] = useState(false)
@@ -125,6 +126,15 @@ function NewJobForm() {
     )
   }
 
+  function chooseVideos(files: FileList | null) {
+    const { added, repeated: again } = newPicks(
+      videos.map((v) => v.file),
+      Array.from(files ?? []),
+    )
+    setRepeated(again)
+    setVideos((current) => [...current, ...added.map((file) => ({ key: fileKey(file), file, origin: '' }))])
+  }
+
   function sameOriginForAll() {
     setPhotos((current) => current.map((photo) => ({ ...photo, origin: current[0]?.origin ?? '' })))
   }
@@ -142,6 +152,10 @@ function NewJobForm() {
       form.append('origin', photo.origin)
       form.append('view', photo.view)
       form.append('use', photo.view === '' ? '' : photo.use)
+    }
+    for (const video of videos) {
+      form.append('video', video.file)
+      form.append('video_origin', video.origin)
     }
     try {
       const detail = await api.createJob(form)
@@ -172,7 +186,7 @@ function NewJobForm() {
             type="file"
             accept="image/jpeg,image/png"
             multiple
-            required={photos.length === 0}
+            required={photos.length === 0 && videos.length === 0}
             onChange={(e) => {
               choose(e.target.files)
               e.target.value = '' // so the next pick, even of the same folder, adds again
@@ -184,6 +198,51 @@ function NewJobForm() {
             chosen, so they can come from several folders.
           </span>
         </label>
+        <label>
+          Machine videos (MP4 or MOV, optional)
+          {videos.length > 0 ? `: ${videos.length} chosen` : ''}
+          <input
+            type="file"
+            accept="video/mp4,video/quicktime"
+            multiple
+            onChange={(e) => {
+              chooseVideos(e.target.files)
+              e.target.value = ''
+            }}
+          />
+          <span className="hint">
+            A walk round the machine, filmed slowly. The agent takes sharp frames from it as photos,
+            one per view; photos are not needed with a video.
+          </span>
+        </label>
+        {videos.map((video, i) => (
+          <fieldset key={video.key} className="photo-row">
+            <legend>
+              Video {i + 1} of {videos.length}: {video.file.name}{' '}
+              <button
+                type="button"
+                className="link"
+                onClick={() => setVideos((current) => current.filter((_, j) => j !== i))}
+              >
+                Remove
+              </button>
+            </legend>
+            <label>
+              Where this video came from
+              <input
+                required
+                maxLength={500}
+                value={video.origin}
+                onChange={(e) =>
+                  setVideos((current) =>
+                    current.map((v, j) => (j === i ? { ...v, origin: e.target.value } : v)),
+                  )
+                }
+                placeholder="Who filmed it, where and when"
+              />
+            </label>
+          </fieldset>
+        ))}
         {repeated.length > 0 ? (
           <p className="hint" role="status">
             Already chosen, so not added again: {listText(repeated)}.
@@ -259,7 +318,9 @@ function NewJobForm() {
         <label>
           License note (optional)
           <input name="license_note" maxLength={300} placeholder="For example: internal research testing only" />
-          <span className="hint">Applies to every photo. Each photo's origin is recorded as its source.</span>
+          <span className="hint">
+            Applies to every photo and video. Each file's origin is recorded as its source.
+          </span>
         </label>
         <label className="check">
           <input name="new_version" type="checkbox" value="true" />
@@ -285,6 +346,12 @@ function NewJobForm() {
       </form>
     </Section>
   )
+}
+
+interface ChosenVideo {
+  key: string
+  file: File
+  origin: string
 }
 
 interface ChosenPhoto {

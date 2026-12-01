@@ -356,3 +356,41 @@ def slider() -> tuple[TwinRecord, PipelineResult]:
         created_at=FIXED_TIME,
     )
     return twin, result
+
+
+@pytest.fixture
+def tiny_video(tmp_path: Path) -> Path:
+    """A 1 s clip of ffmpeg's test pattern, 10 frames of 64 x 48 stored with a display rotation
+    of 90 degrees, so it plays upright as 48 x 64, as a portrait phone clip does (decision 0042).
+    Made by ffmpeg with its built-in MPEG-4 encoder; skipped where ffmpeg is not installed."""
+    import shutil
+    import subprocess
+
+    if shutil.which("ffmpeg") is None or shutil.which("ffprobe") is None:
+        pytest.skip("ffmpeg is not installed (decision 0042: needed only for video)")
+    plain, rotated = tmp_path / "plain.mp4", tmp_path / "clip.mp4"
+    head = ["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error"]
+    subprocess.run(
+        [
+            *head,
+            "-f",
+            "lavfi",
+            "-i",
+            "testsrc=size=64x48:rate=10:duration=1",
+            "-c:v",
+            "mpeg4",
+            "-q:v",
+            "2",
+            "-pix_fmt",
+            "yuv420p",
+            "-y",
+            str(plain),
+        ],
+        check=True,
+    )
+    subprocess.run(
+        [*head, "-display_rotation", "90", "-i", str(plain), "-c", "copy", "-y", str(rotated)],
+        check=True,
+    )
+    plain.unlink()
+    return rotated

@@ -7,6 +7,7 @@ import {
   factValue,
   fileUrl,
   formatTime,
+  frameText,
   isOpen,
   jointPosition,
   linkText,
@@ -104,4 +105,14 @@ test('error messages from the API', () => {
   )
   assert.equal(errorDetail('<html>', '502 Bad Gateway'), '502 Bad Gateway')
   assert.equal(errorDetail({ detail: [] }, 'fallback'), 'fallback')
+})
+
+test('a frame says which video and when it was taken from', () => {
+  const frame = { video: 'src-video-afc7', time_s: 12.01667, pts: 1081500, time_base: '1/90000' }
+  assert.equal(frameText(frame), 'Frame at 12.017 s of src-video-afc7')
+  assert.equal(
+    frameText({ ...frame, asked_s: 12 }),
+    'Frame at 12.017 s of src-video-afc7 (the sharpest near 12.000 s)',
+  )
+  assert.equal(frameText({ ...frame, asked_s: 12.01667 }), 'Frame at 12.017 s of src-video-afc7')
 })

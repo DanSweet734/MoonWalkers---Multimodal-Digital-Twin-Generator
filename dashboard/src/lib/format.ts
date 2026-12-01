@@ -10,6 +10,7 @@ import type {
   JointMode,
   RunStatus,
   TwinVersion,
+  VideoFrame,
 } from '../api/types.gen.ts'
 
 export type Stage = RunStatus['stage']
@@ -166,4 +167,14 @@ function mm(metres: number): string {
 
 function round(value: number, digits: number): string {
   return String(Number(value.toFixed(digits)))
+}
+
+/** Where a photo taken from a video came from (decision 0042): "Frame at 12.017 s of
+ * src-video-…", with the time asked for when the sharpest frame near it was taken instead. */
+export function frameText(frame: VideoFrame): string {
+  const asked =
+    frame.asked_s !== null && frame.asked_s !== undefined && Math.abs(frame.asked_s - frame.time_s) >= 0.0005
+      ? ` (the sharpest near ${frame.asked_s.toFixed(3)} s)`
+      : ''
+  return `Frame at ${frame.time_s.toFixed(3)} s of ${frame.video}${asked}`
 }

@@ -22,7 +22,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
-from moonwalkers.contracts.pipeline_result import InputType, Issue, Source
+from moonwalkers.contracts.pipeline_result import Citation, InputType, Issue, Source
 from moonwalkers.generators.base import SINGLE_VIEW
 from moonwalkers.orchestrator.photos import (
     CORNER_VIEWS,
@@ -30,6 +30,7 @@ from moonwalkers.orchestrator.photos import (
     Cutout,
     InputPhoto,
     PhotoView,
+    VideoFrame,
 )
 
 Grid = Literal["single", "sides", "corners"]
@@ -91,6 +92,12 @@ class PhotoPlan:
     grid: Grid
     fed: tuple[FedPhoto, ...]
     evidence: tuple[tuple[Source, PhotoView], ...]  # machine photos the generator does not get
+    # The request's videos, cited but never fed, and the photos that are their frames (0042).
+    videos: tuple[Source, ...] = ()
+    frames: tuple[tuple[str, VideoFrame], ...] = ()
+
+    def frame_of(self, source_id: str) -> VideoFrame | None:
+        return dict(self.frames).get(source_id)
 
     @property
     def expected_turn_deg(self) -> float | None:
@@ -125,10 +132,15 @@ class PhotoPlan:
             "fed": [
                 {"slot": f.slot, "source_id": f.source.source_id, "view": f.view}
                 | ({"cutout": f.cutout.model_dump(mode="json")} if f.cutout else {})
+                | (
+                    {"frame": fr.model_dump(mode="json")}
+                    if (fr := self.frame_of(f.source.source_id))
+                    else {}
+                )
                 for f in self.fed
             ],
             "evidence": [{"source_id": s.source_id, "view": v} for s, v in self.evidence],
-        }
+        } | ({"videos": [v.source_id for v in self.videos]} if self.videos else {})
 
 
 def plan_photos(sources: Sequence[Source], photos: Mapping[str, InputPhoto]) -> PhotoPlan:
@@ -146,8 +158,22 @@ def check_photos(sources: Sequence[Source], photos: Mapping[str, InputPhoto]) ->
     """``plan_photos``, except that a run with no photo for the generator yet is allowed (None):
     for checking each photo as it is added."""
     machine = [s for s in sources if s.input_type == InputType.MACHINE_PHOTO]
+    videos = tuple(s for s in sources if s.input_type == InputType.WALKTHROUGH_VIDEO)
+    frames = tuple(
+        (s.source_id, fr)
+        for s in machine
+        if s.source_id in photos and (fr := photos[s.source_id].frame)
+    )
+    known = {v.source_id for v in videos}
+    for source_id, frame in frames:
+        if frame.video not in known:
+            raise PhotoPlanError(
+                f"photo {source_id!r} is a frame of {frame.video!r}, which is not a video among "
+                "the run's sources (decision 0042)"
+            )
+    extra = {"videos": videos, "frames": frames}
     if len(machine) == 1 and machine[0].source_id not in photos:
-        return PhotoPlan("single", (FedPhoto(SINGLE_VIEW, machine[0], None),), ())
+        return PhotoPlan("single", (FedPhoto(SINGLE_VIEW, machine[0], None),), (), **extra)
     missing = [s.source_id for s in machine if s.source_id not in photos]
     if missing:
         raise PhotoPlanError(
@@ -177,13 +203,16 @@ def check_photos(sources: Sequence[Source], photos: Mapping[str, InputPhoto]) ->
     if len(fed) == 1:
         source, view = fed[0]
         cutout = photos[source.source_id].cutout
-        return PhotoPlan("single", (FedPhoto(SINGLE_VIEW, source, view, cutout),), evidence)
+        return PhotoPlan(
+            "single", (FedPhoto(SINGLE_VIEW, source, view, cutout),), evidence, **extra
+        )
     grid: Grid = "corners" if kinds == {"corners"} else "sides"
     slots = CORNER_SLOTS if grid == "corners" else SIDE_SLOTS
     return PhotoPlan(
         grid,
         tuple(FedPhoto(slots[v], s, v, photos[s.source_id].cutout) for s, v in fed),
         evidence,
+        **extra,
     )
 
 
@@ -212,7 +241,31 @@ def photo_issues(plan: PhotoPlan) -> list[Issue]:
                 message=f"Evidence photos, which the generator did not get: {listed}.",
             )
         )
+    if plan.frames:
+        listed = "; ".join(
+            f"{i} = {f.video} at {f.time_s:.3f} s (pts {f.pts}, time base {f.time_base}"
+            + (f", the sharpest frame near {f.asked_s:.3f} s" if f.asked_s is not None else "")
+            + ")"
+            for i, f in plan.frames
+        )
+        issues.append(
+            Issue(
+                severity="info",
+                message="Photos taken from video frames (decision 0042): " + listed + ". A "
+                "frame carries the video's compression and motion blur, which a photo may not.",
+            )
+        )
     return issues
+
+
+def frame_citations(plan: PhotoPlan) -> list[Citation]:
+    """Each fed frame's video, cited at the frame's time, for the parts made from it."""
+    out = []
+    for f in plan.fed:
+        frame = plan.frame_of(f.source.source_id)
+        if frame is not None:
+            out.append(Citation(source_id=frame.video, locator=f"frame at {frame.time_s:.3f} s"))
+    return out
 
 
 def _names(sides: Sequence[Side]) -> str:

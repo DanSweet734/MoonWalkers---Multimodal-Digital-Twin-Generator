@@ -98,6 +98,30 @@ Checked by Claude Code on 2026-11-25 for the video plan's draft. Nothing install
 - **SAM in the platform is SAM 1** (`sam_vit_b_01ec64`, quantised, in rembg 2.0.68; decision
   0029). Route B's tracking needs SAM 2, which is not installed: an install, asked first.
 
+## Update, 2026-11-30: route A built and tried on the TM-1 (video plan, Phase 3)
+Decision 0042; the runs' `RUN.md` files (`data/machines/haas-tm1/runs/2026-11-30_run-00{2,3}/`).
+- **The reader:** ffmpeg 9.0.2 (`full_build`, gyan.dev), on the PATH. Every frame of the 27.7 s
+  clip `20261119_133809` scanned at 960 pixels wide: 1661 frames and a 28-tile sheet in 26 s;
+  14.0% of them under half the median sharpness (this note's earlier count, 10.8%, was of every
+  15th frame). No frame chosen had to be passed over for blur.
+- **What the frames gave:** four corners from the two circles (three fed, one evidence). The
+  portrait frames cut off the table's ends and, from the front left, the pendant on its swing
+  arm; the back aisle is too narrow for a whole-machine frame from straight behind. A
+  front-left frame at 14.0 s, about a second after the one built from, gave a mesh bent in plan
+  [INFERENCE: past the corner], and was not built.
+- **Results:** `haas/tm1@v7` (SAM cut-outs set by script) and `haas/tm1@v8` (Daniel's touched-up
+  cut-outs, the pendant and side guards as labelled stand-ins). v8's silhouette IoU on v3's three
+  photos of 2026-11-05: 0.745, 0.804, 0.793 (v3, from those photos: 0.751, 0.797, 0.842); on the
+  two back photos of 2026-11-19: 0.454, 0.633 (v3 0.490, 0.662). Levels 1-3 met for both
+  (Daniel's checks, 2026-11-30).
+- **Picking frames automatically** [INFERENCE, not built]: from the sheet's own data, the share
+  of the frame the cut-out fills and whether it touches the frame's edges (the whole machine in
+  frame), then sharpness, then spacing round the machine. Until then the agent picks and the
+  person reviews the picks (agent procedure, step 2, item 3).
+- **Filming for route A** [INFERENCE, from these clips]: hold the phone landscape, or step back
+  until the whole machine is in the frame; pause a second at each corner; film the back where
+  the aisle allows.
+
 ## Open
 - Which of A to F come first (the video plan).
 - Whether Hunyuan3D-2mv expects level views (not confirmed).

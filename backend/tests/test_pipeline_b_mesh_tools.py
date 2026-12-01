@@ -125,9 +125,12 @@ def test_render_views_writes_pngs_with_content(tmp_path: Path, indexer) -> None:
     assert (pixels < 255).sum() > 200 and pixels[0, 0] == 255
 
 
-def test_write_png_rejects_colour_images(tmp_path: Path) -> None:
+def test_write_png_rejects_what_it_cannot_write(tmp_path: Path) -> None:
+    # Grey and RGB are written (RGB since decision 0042's contact sheet); alpha and 16 bit not.
     with pytest.raises(ValueError):
-        write_png(tmp_path / "x.png", np.zeros((4, 4, 3), dtype=np.uint8))
+        write_png(tmp_path / "x.png", np.zeros((4, 4, 4), dtype=np.uint8))
+    with pytest.raises(ValueError):
+        write_png(tmp_path / "x.png", np.zeros((4, 4), dtype=np.uint16))
 
 
 def test_tip_slabs_find_the_spindle_axis(indexer) -> None:
