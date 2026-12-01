@@ -108,6 +108,43 @@ class CutoutPreview(BaseModel):
     seconds: float
 
 
+class FrameTile(BaseModel):
+    number: int = Field(description="the tile's number on the sheet, from 1")
+    time_s: float = Field(description="the frame's time in the video")
+    sharpness_pct: int = Field(description="its sharpness as a share of the clip's median")
+    blurred: bool = Field(description="under half the median: framed in red on the sheet")
+
+
+class FramesPreview(BaseModel):
+    run: str
+    video: str
+    sheet: str = Field(
+        description="PNG: the frames in order, each labelled '#n time' and its sharpness; open it"
+    )
+    duration_s: float
+    frames_in_video: int
+    blurred_share: float = Field(description="of every frame in the video, the share blurred")
+    tiles: list[FrameTile]
+    seconds: float
+    note: str
+
+
+class FrameAdded(BaseModel):
+    run: str
+    source: Source
+    view: str
+    use: str
+    asked_s: float
+    time_s: float = Field(description="the frame taken: the sharpest near the time asked")
+    sharpness_pct: int
+    blurred: bool
+    nearby: int = Field(description="frames within the window around the time asked")
+    nearby_blurred: int = Field(description="of them, how many were blurred (passed over)")
+    already_filed: bool = Field(description="the same frame was already in inputs/frames/")
+    inputs: list[str]
+    generator_input: str | None
+
+
 class NumberedIssue(BaseModel):
     number: int = Field(description="its place in the notes, from 1: correct_issue's `number`")
     severity: str

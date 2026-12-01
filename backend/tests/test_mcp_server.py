@@ -104,6 +104,8 @@ async def test_the_tools_are_listed_with_their_schemas(setup) -> None:
         "add_input",
         "set_photo",
         "preview_cutouts",
+        "preview_video_frames",
+        "add_video_frame",
         "add_reference_source",
         "identify_machine",
         "add_fact",
@@ -989,3 +991,46 @@ async def test_an_agent_builds_a_twin_of_several_parts_through_the_tools(
     assert submitted["twin"]["version"] == 1
     assert not [i for i in submitted["validation"] if i["severity"] == "error"]
     assert any(i["message"].startswith("Stand-in: a test stand-in") for i in submitted["issues"])
+
+
+@pytest.mark.anyio
+async def test_a_videos_frames_become_photos_through_the_tools(
+    setup, photo_run, tiny_video
+) -> None:
+    server, _ = setup
+    machine = photo_run.data_dir / "machines" / "moonwalkers-testindexer"
+    video = machine / "inputs" / "videos" / "circle.mp4"
+    video.parent.mkdir(parents=True)
+    video.write_bytes(tiny_video.read_bytes())
+    async with Client(server) as client:
+        run = (await ok(client, "start_run", **MACHINE))["run"]
+        assert "MP4 or MOV" in await fails(
+            client,
+            "add_input",
+            run=run,
+            path=photo_run.photo.uri,
+            source_id="src-not-a-video",
+            title="A photo given as a video",
+            input_type="walkthrough_video",
+        )
+        await ok(
+            client,
+            "add_input",
+            run=run,
+            path=video.relative_to(photo_run.data_dir).as_posix(),
+            source_id="src-video",
+            title="A circle round the test indexer (synthetic)",
+            input_type="walkthrough_video",
+        )
+        sheet = await ok(client, "preview_video_frames", run=run, video="src-video", every_s=0.25)
+        assert Path(sheet["sheet"]).is_file() and sheet["frames_in_video"] == 10
+        assert sheet["tiles"][0]["number"] == 1
+        added = await ok(
+            client, "add_video_frame", run=run, video="src-video", time_s=0.5, view="front"
+        )
+        assert added["source"]["source_id"].startswith("src-frame-")
+        assert abs(added["time_s"] - 0.5) <= 0.25 and added["view"] == "front"
+        assert "single-image model" in added["generator_input"]
+        assert "no video" in await fails(
+            client, "add_video_frame", run=run, video="src-nope", time_s=0.5, view="back"
+        )

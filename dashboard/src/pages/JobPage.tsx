@@ -108,6 +108,26 @@ function JobView({
         </Section>
       ) : null}
 
+      {job.videos && job.videos.length > 0 ? (
+        <Section title={`Videos (${job.videos.length})`}>
+          <p className="hint">
+            The agent takes sharp frames from each video as photos, one per view (decision 0042);
+            they appear under Photos with the time they were taken from.
+          </p>
+          <ul>
+            {job.videos.map((video) => (
+              <li key={video.source_id}>
+                <a href={fileUrl(video.uri)} target="_blank" rel="noreferrer">
+                  {video.uri.split('/').pop()}
+                </a>{' '}
+                ({video.source_id}): {video.title ?? 'no title'}
+                {video.license_note ? ` · ${video.license_note}` : ''}
+              </li>
+            ))}
+          </ul>
+        </Section>
+      ) : null}
+
       {job.photos && (job.photos.length > 1 || job.photos[0]?.view) ? (
         <Section title={`Photos (${job.photos.length})`}>
           <PhotoList photos={job.photos} onEdit={(p) => setEditing(p.source.source_id)} />

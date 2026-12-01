@@ -167,23 +167,42 @@ class Cutout(BaseModel):
         return self
 
 
+class VideoFrame(BaseModel):
+    """Where a photo came from when it is a frame of a video in the same request (decision
+    0042): the video's source id and the frame's own timestamp, ``pts`` in the stream's
+    ``time_base``, which takes the same frame again (``moonwalkers.video``). ``asked_s`` is the
+    time asked for, when the sharpest frame near it was taken instead."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    video: str = Field(min_length=1)
+    time_s: Annotated[float, Field(ge=0.0)]
+    pts: int
+    time_base: str = Field(pattern=r"^[1-9][0-9]*/[1-9][0-9]*$")
+    asked_s: Annotated[float, Field(ge=0.0)] | None = None
+
+
 class InputPhoto(BaseModel):
     """One machine photo's view and use. ``use`` defaults to ``generator`` for a whole-machine
     view and ``evidence`` for a ``detail``, which the generator never gets. ``cutout`` applies
-    when the generator gets the photo; without it, the background is removed automatically."""
+    when the generator gets the photo; without it, the background is removed automatically.
+    ``frame`` says which video and time a frame was taken from (decision 0042)."""
 
     model_config = ConfigDict(extra="forbid")
 
     view: PhotoView
     use: PhotoUse
     cutout: Cutout | None = None  # how the generator cuts the machine out (decision 0029)
+    frame: VideoFrame | None = None  # a frame of a video in the request (decision 0042)
 
     @model_serializer(mode="wrap")
-    def _without_unset_cutout(self, handler: SerializerFunctionWrapHandler) -> Any:
-        # A photo with no cut-out is written as before decision 0029.
+    def _without_unset(self, handler: SerializerFunctionWrapHandler) -> Any:
+        # A photo with no cut-out, or not from a video, is written as before decisions 0029, 0042.
         data = handler(self)
-        if isinstance(data, dict) and data.get("cutout") is None:
-            data.pop("cutout", None)
+        if isinstance(data, dict):
+            for key in ("cutout", "frame"):
+                if data.get(key) is None:
+                    data.pop(key, None)
         return data
 
     @model_validator(mode="before")

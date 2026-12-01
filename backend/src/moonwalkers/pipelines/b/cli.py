@@ -3,6 +3,8 @@
     uv run python -m moonwalkers.pipelines.b build RUN --reference FILE
     uv run python -m moonwalkers.pipelines.b cutouts RUN
     uv run python -m moonwalkers.pipelines.b dry-run RUN --reference FILE
+    uv run python -m moonwalkers.pipelines.b frames VIDEO --out DIR [--every S]
+                                                     [--start S] [--end S]
     uv run python -m moonwalkers.pipelines.b inspect RUN [--up +y --front +z [--yaw DEG]
                                                           [--circle-x X ...]]
     uv run python -m moonwalkers.pipelines.b inspect RUN --up +y --front +z [--yaw DEG]
@@ -23,7 +25,9 @@ storing anything. ``cutouts`` cuts the fed photos out as the generator would, ea
 with its cut-out from ``request.json`` if it has one (decision 0029), into ``RUN/cutouts/``
 with ``sheet.png`` to look at, in seconds and without generating. ``dry-run`` builds the run
 in a new scratch copy of the data folder and runs both validators on every file, storing nothing
-for real. A several-part spec (decisions
+for real. ``frames`` shows a video's frames on a contact sheet with each frame's time and
+sharpness (decision 0042; needs ffmpeg), so a person can choose the frames to take as photos
+(the MCP tools ``preview_video_frames`` and ``add_video_frame``). A several-part spec (decisions
 0023 and 0027) is previewed into ``RUN/preview_parts/``: the coloured views of the cuts and the
 parts, each part alone, and the parts drawn over each fed photo, with the scale and the size
 checks. The generator environment is found through ``--gen-root`` or the
@@ -34,6 +38,7 @@ checks. The generator environment is found through ``--gen-root`` or the
 from __future__ import annotations
 
 import argparse
+import hashlib
 import os
 import sys
 from collections.abc import Sequence
@@ -44,6 +49,7 @@ from moonwalkers.generators.hunyuan3d import GEN_ROOT_ENV, Hunyuan3DConfig, Huny
 from moonwalkers.kb import JsonKnowledgeBase
 from moonwalkers.orchestrator import JobRequest, OrchestratorError
 from moonwalkers.usd.exporter import ExportError
+from moonwalkers.video import BLURRED_BELOW, FFmpegError, find_ffmpeg, preview_frames
 
 from .build import REQUEST_FILE, build_run
 from .dry_run import DryRun, dry_run
@@ -93,6 +99,7 @@ EXPECTED_ERRORS = (
     GeneratorError,
     ExportError,
     FileNotFoundError,
+    FFmpegError,
 )
 
 
@@ -150,6 +157,16 @@ def _parser() -> argparse.ArgumentParser:
     dry.add_argument("--gen-root", type=Path, help=f"generator folder (default: ${GEN_ROOT_ENV})")
     dry.add_argument("--data", type=Path, help="data folder (default: from the run folder)")
     dry.set_defaults(command=_dry_run)
+
+    frames = commands.add_parser(
+        "frames", help="a video's frames on a contact sheet, with their times and sharpness"
+    )
+    frames.add_argument("video", type=Path, help="an MP4 or MOV file")
+    frames.add_argument("--out", type=Path, required=True, help="folder for the sheet and scan")
+    frames.add_argument("--every", type=float, default=1.0, help="seconds between frames shown")
+    frames.add_argument("--start", type=float, default=0.0, help="first time shown, in seconds")
+    frames.add_argument("--end", type=float, help="last time shown (default: the video's end)")
+    frames.set_defaults(command=_frames)
 
     inspect = commands.add_parser("inspect", help="render and measure the generated mesh")
     inspect.add_argument("run_dir", type=Path)
@@ -284,6 +301,32 @@ def format_cutouts(done: CutoutRun) -> str:
     lines = [f"cut out in {done.seconds:.1f} s; look at {done.sheet}"]
     lines += [f"  {describe_cutout(name, info)}" for name, info in done.done.items()]
     return "\n".join(lines)
+
+
+# ------------------------------------------------------------------------------------- frames
+def _frames(args: argparse.Namespace) -> int:
+    video = args.video.resolve()
+    if not video.is_file():
+        raise UsageError(f"no video {video}")
+    ff = find_ffmpeg()
+    with video.open("rb") as file:
+        sha = hashlib.file_digest(file, "sha256").hexdigest()
+    try:
+        done = preview_frames(
+            ff, video, sha, args.out.resolve(), video.stem, args.every, args.start, args.end
+        )
+    except ValueError as exc:  # a span or step the video cannot give
+        raise UsageError(str(exc)) from exc
+    print(
+        f"{len(done.scan.frames)} frames in {done.scan.duration_s:.2f} s, "
+        f"{done.blurred_share:.1%} of them blurred (under {BLURRED_BELOW:.0%} of the median "
+        f"sharpness); {done.seconds:.1f} s. Look at {done.sheet}"
+    )
+    for n, p in enumerate(done.picks, start=1):
+        flag = "  blurred" if p.blurred else ""
+        print(f"  #{n:<3} {p.frame.time_s:9.3f} s  {p.share:6.0%}{flag}")
+    print(f"ffmpeg: {ff.version}")
+    return 0
 
 
 # ------------------------------------------------------------------------------------ dry run

@@ -30,7 +30,7 @@ from pydantic import BaseModel, Field
 
 from moonwalkers.contracts.pipeline_result import InputType, JobResult, Source, TwinRecord
 from moonwalkers.kb import machine_key
-from moonwalkers.orchestrator import Cutout, JobRequest, PhotoUse, PhotoView
+from moonwalkers.orchestrator import Cutout, JobRequest, PhotoUse, PhotoView, VideoFrame
 from moonwalkers.pipelines.b.build import JOB_RESULT_SUFFIX, REQUEST_FILE, job_result_file
 from moonwalkers.pipelines.b.parts_spec import PartsSpec
 from moonwalkers.pipelines.b.pipeline import (
@@ -93,6 +93,11 @@ class JobPhoto(BaseModel):
         description="none: no preview showed this photo; current: the preview used the cut-out "
         "saved now; stale: the cut-out changed since",
     )
+    frame: VideoFrame | None = Field(
+        default=None,
+        description="when the photo is a frame of one of the job's videos: which, and when "
+        "(decision 0042)",
+    )
 
 
 class RunStatus(BaseModel):
@@ -106,6 +111,10 @@ class RunStatus(BaseModel):
     new_version: bool
     photo: Source | None = Field(description="the first photo the generator gets, else the first")
     photos: list[JobPhoto] = Field(default_factory=list, description="every machine photo")
+    videos: list[Source] = Field(
+        default_factory=list,
+        description="the job's videos, whose frames the agent takes as photos (decision 0042)",
+    )
     stage: Stage
     stage_label: str
     twin_id: str | None = Field(description="the twin this job built or reused")
@@ -180,8 +189,10 @@ def _status(ws: Workspace, run_dir: Path, where: dict[str, Any]) -> RunStatus:
                     if _same_cutout(previewed[s.source_id], cutout)
                     else "stale"
                 ),
+                frame=given.frame if given else None,
             )
         )
+    videos = [s for s in request.sources if s.input_type == InputType.WALKTHROUGH_VIDEO]
     fed = [p.source for p in photos if p.use == "generator"]
     photo = next(iter(fed or [p.source for p in photos]), None)
     twin = _twin(run_dir / TWIN_RECORD)
@@ -192,7 +203,7 @@ def _status(ws: Workspace, run_dir: Path, where: dict[str, Any]) -> RunStatus:
             step="photo",
             label="Photo added" if len(photos) < 2 else f"{len(photos)} photos added",
             done=photo is not None,
-            detail=_photos_detail(photos),
+            detail=_photos_detail(photos, videos),
         ),
         _notes_step(ws.reference(run_dir), built=twin is not None),
         _mesh_step(_read_json(run_dir / GENERATOR_DIR / GENERATOR_RECORD)),
@@ -212,6 +223,8 @@ def _status(ws: Workspace, run_dir: Path, where: dict[str, Any]) -> RunStatus:
     elif twin is not None:
         stage, twin_id = "built", twin.twin_id
         label = f"Built {twin_id}"
+    elif photo is None and videos:
+        stage, label = "waiting_for_agent", "Waiting for the agent to take frames from the video"
     elif photo is None:
         stage, label = "no_photo", "No photo yet"
     elif not any(s.done for s in steps[1:]) and not spec.parts:
@@ -226,6 +239,7 @@ def _status(ws: Workspace, run_dir: Path, where: dict[str, Any]) -> RunStatus:
         new_version=main.new_version,
         photo=photo,
         photos=photos,
+        videos=videos,
         stage=stage,
         stage_label=label,
         twin_id=twin_id,
@@ -258,13 +272,20 @@ def _same_cutout(previewed: dict[str, Any] | None, cutout: Cutout | None) -> boo
     }
 
 
-def _photos_detail(photos: list[JobPhoto]) -> str | None:
-    """One photo's file; for several, the generator's views and how many are evidence."""
+def _photos_detail(photos: list[JobPhoto], videos: list[Source]) -> str | None:
+    """One photo's file; for several, the generator's views and how many are evidence; and how
+    many videos, and frames taken from them (decision 0042)."""
     if len(photos) < 2:
-        return photos[0].source.uri if photos else None
-    fed = [p.view or "no view" for p in photos if p.use == "generator"]
-    evidence = len(photos) - len(fed)
-    return f"generator: {', '.join(fed) or 'none yet'}; evidence: {evidence}"
+        detail = photos[0].source.uri if photos else None
+    else:
+        fed = [p.view or "no view" for p in photos if p.use == "generator"]
+        evidence = len(photos) - len(fed)
+        detail = f"generator: {', '.join(fed) or 'none yet'}; evidence: {evidence}"
+    if not videos:
+        return detail
+    frames = sum(p.frame is not None for p in photos)
+    taken = f"{len(videos)} video(s), {frames} frame(s) taken as photos"
+    return f"{detail}; {taken}" if detail else taken
 
 
 def _request_files(run_dir: Path) -> list[Path]:

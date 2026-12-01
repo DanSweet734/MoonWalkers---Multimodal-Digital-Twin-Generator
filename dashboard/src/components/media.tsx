@@ -1,5 +1,5 @@
 import type { JobPhoto, RunFile, Source } from '../api/types.gen.ts'
-import { fileUrl } from '../lib/format.ts'
+import { fileUrl, frameText } from '../lib/format.ts'
 import { photoUseText, viewText } from '../lib/views.ts'
 import { cutoutSummary } from '../lib/cutout.ts'
 
@@ -68,6 +68,12 @@ export function PhotoList({
               <figcaption>
                 <strong>{viewText(view)}</strong> · {photoUseText(use)}
                 <br />
+                {photo.frame ? (
+                  <>
+                    {frameText(photo.frame)}
+                    <br />
+                  </>
+                ) : null}
                 {source.title ?? source.uri}
                 {source.license_note ? ` · ${source.license_note}` : ''}
                 {onEdit && use === 'generator' ? (

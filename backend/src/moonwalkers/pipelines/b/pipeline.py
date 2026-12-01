@@ -59,7 +59,7 @@ from ..base import Pipeline, result_id_for
 from .assemble import AssembledParts, GeometrySpec, Vec3, assemble
 from .mesh_tools import load_mesh, render_views
 from .parts_spec import AssembledModel, PartsSpec, assemble_parts, loose_label
-from .photos import PhotoPlan, photo_issues, plan_photos
+from .photos import PhotoPlan, frame_citations, photo_issues, plan_photos
 
 VERSION = "0.1.0"
 SPEC_FILE = "geometry_spec.json"
@@ -214,13 +214,12 @@ class PipelineB(Pipeline):
     def _photos(self, sources: list[Source]) -> tuple[PhotoPlan, dict[str, Path]]:
         """The generator's plan for the job's machine photos, each with its SHA-256 filled in
         (checked where the request gave one), and each photo's file by source id."""
-        others = sorted(
-            {s.input_type.value for s in sources if s.input_type != InputType.MACHINE_PHOTO}
-        )
+        taken = (InputType.MACHINE_PHOTO, InputType.WALKTHROUGH_VIDEO)
+        others = sorted({s.input_type.value for s in sources if s.input_type not in taken})
         if others:
-            raise ValueError(f"Pipeline B takes machine photos; got {others} too")
+            raise ValueError(f"Pipeline B takes machine photos and videos; got {others} too")
         checked, paths = [], {}
-        for photo in sources:
+        for photo in sources:  # a video is checked as a photo is, and cited, never fed (0042)
             path = (self.data_dir / photo.uri).resolve()
             if photo.kind != "file" or not path.is_relative_to(self.data_dir) or not path.is_file():
                 raise ValueError(
@@ -406,8 +405,9 @@ class PipelineB(Pipeline):
             sha256=_sha256(spec_path),
             retrieved_at=now,
         )
-        photos = [f.source for f in plan.fed] + [source for source, _ in plan.evidence]
+        photos = [f.source for f in plan.fed] + [s for s, _ in plan.evidence] + [*plan.videos]
         part_citations = [Citation(source_id=f.source.source_id) for f in plan.fed]
+        part_citations += frame_citations(plan)
         part_citations.append(Citation(source_id=SPEC_SOURCE_ID))
 
         def part(part_id: str, name: str, path: Path, bounds: tuple[Vec3, Vec3]) -> Part:
@@ -429,7 +429,7 @@ class PipelineB(Pipeline):
             result_id=result_id_for(job_id, PipelineId.B),
             job_id=job_id,
             pipeline=PipelineId.B,
-            input_types=[InputType.MACHINE_PHOTO],
+            input_types=_input_types(plan),
             produced_at=now,
             produced_by=f"pipeline-b {VERSION} ({generated.generator.name} "
             f"{generated.generator.version or 'version unknown'})",
@@ -509,8 +509,8 @@ class PipelineB(Pipeline):
             sha256=_sha256(spec_path),
             retrieved_at=now,
         )
-        photos = [f.source for f in plan.fed] + [source for source, _ in plan.evidence]
-        fed = [Citation(source_id=f.source.source_id) for f in plan.fed]
+        photos = [f.source for f in plan.fed] + [s for s, _ in plan.evidence] + [*plan.videos]
+        fed = [Citation(source_id=f.source.source_id) for f in plan.fed] + frame_citations(plan)
 
         parts = []
         for built in model.parts:
@@ -563,7 +563,7 @@ class PipelineB(Pipeline):
             result_id=result_id_for(job_id, PipelineId.B),
             job_id=job_id,
             pipeline=PipelineId.B,
-            input_types=[InputType.MACHINE_PHOTO],
+            input_types=_input_types(plan),
             produced_at=now,
             produced_by=f"pipeline-b {VERSION} ({generated.generator.name} "
             f"{generated.generator.version or 'version unknown'})",
@@ -825,7 +825,8 @@ def _number(fact: Fact, unit: str) -> float | None:
 
 
 def _sha256(path: Path) -> str:
-    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+    with Path(path).open("rb") as file:  # streamed: a video is hundreds of MB
+        return hashlib.file_digest(file, "sha256").hexdigest()
 
 
 def _json_values(value: dict[str, Any]) -> dict[str, Any]:
@@ -845,3 +846,9 @@ def _read_json(path: Path) -> dict[str, Any]:
 def _write_json(path: Path, data: dict[str, Any]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8", newline="\n")
+
+
+def _input_types(plan: PhotoPlan) -> list[InputType]:
+    """The result's input types: machine photos, and walkthrough videos when frames came from
+    them (decision 0042)."""
+    return [InputType.MACHINE_PHOTO] + ([InputType.WALKTHROUGH_VIDEO] if plan.videos else [])
