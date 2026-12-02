@@ -1110,9 +1110,93 @@ Afterwards:
   and CLAUDE.md; a pull request; stop.
 
 - [x] Daniel's choices: a fresh agent session; the higher circle; tracked cut-outs
-- [ ] The run-sheet and starter prompt (this section); Daniel starts the session
-- [ ] **Check (Daniel):** levels 1 to 3 in Isaac Sim; the review in the dashboard is his
-- [ ] The scorecard against v3, v5, v8 and v9; the tool gaps; pull request; stop
+- [x] The run-sheet and starter prompt (this section); Daniel started the session (2026-12-02,
+      job `haas-tm1/runs/2026-12-02_run-001`, checked before the agent started)
+- [x] **Check (Daniel, 2026-12-02):** levels 1 to 3 in Isaac Sim for the joints and program;
+      **rejected in the dashboard** for its mesh
+- [x] The scorecard against v3, v5, v8 and v9; the tool gaps (below); pull request; stop
+
+### The agent's build from the higher circle (2026-12-02)
+The record: the agent's own entry in [worklog 2026-12-02](worklog/2026-12-02.md) ("haas/tm1@v10:
+the agent's build from the higher circle"), the checking chat's entry there, and the run's
+`RUN.md`.
+- **The session** (transcript `015f102b`): a fresh Claude Code session, about 55 min by
+  Daniel's clock (07:37 to 08:32 Pacific); 101 MCP calls to 25 of the 32 tools, `submit_twin`
+  at 45.5 min. No held-back path before `submit_twin`.
+- **The frames:** picked by eye (`preview_video_frames`, 3 sheets) at 0.00 s (back-left),
+  9.05 s (front-left) and 17.38 s (front-right), with 26.53 s (back-right) as evidence. Its
+  first track, from a SAM box, lost the machine about 20 s in, so `pick_video_frames` was not
+  used. The higher circle was filmed close: the 0.00 s frame sees the back cabinet side on, the
+  17.38 s one the pendant face on.
+- **The cut-outs:** the front-left frame right on the agent's third SAM try (7 edits); tracked
+  from it round the whole clip, the other two with one edit each. Daniel drew none, and was not
+  shown them.
+- **Its three questions** (Daniel took the recommended answer each time):
+  1. the frame picks: "3 corners, no back-right". The question named an image in the agent's
+     scratchpad; Daniel answered without seeing the frames;
+  2. the scale: "Height 109 in" (width then -7%, depth +4.5%);
+  3. the left guard: "Stand-in guard" (the generated one stood inside the table's reach).
+- **What it built:** `haas/tm1@v10`: the frame and the head cut from the mesh, stand-ins for
+  the spindle nose, table, saddle, carousel (under the kept housing) and the left guard;
+  decision 0034's hold; O40001's program folder. Both validators clean on all five files;
+  `dry_run_twin` clean on its first call, with one spec warning (the base's foot) explained in
+  an issue.
+
+**Daniel's Isaac Sim check (2026-12-02; the run's `RUN.md`):** `twin.usdc` "didn't move";
+`checks/slide.usdc`'s "animations looked smooth despite clipping with the weak mesh"; the
+program "looked like it performed well all things considered". The recordings: at rest the head
+holds at -0.0135 to -0.016 mm; each axis reaches its upper end within 0.003 mm at 84.7 mm/s;
+O40001's tip within 0.014 mm of the path while cutting, every block within 0.01 s, as v9.
+**Rejected in the dashboard:** "Mesh is noticeably weaker than previous versions." Requests
+keep reusing v9.
+
+**What is wrong with it** (the checking chat; renders in `data/scratch/2026-12-02_v10-check/`):
+1. **A patch hangs in the work area.** One patch closes the opening the head, the strands under
+   it and the generated carriages left in the column's front: one large, uneven hole, closed
+   with a fan from under the head down to the table, which passes through it.
+2. **The mesh:** a tall, narrow block with a solid back and right side, from close frames.
+3. **The stand-ins are plainer than v9's:** one guard, the left; a plain table with tall end
+   blocks (no T-slots, though cited; no vises); a plain saddle and nose (its spin cannot be
+   seen).
+
+**The scorecard** (decision 0039), on v3's photos (`--photos`, one key):
+
+| Measure (target) | `v3` (chat, photos) | `v5` (agent, photos) | `v8` (chat, lower circle) | `v9` (chat, v8's mesh) | `v10` (agent, higher circle) |
+|---|---|---|---|---|---|
+| Photo match on v3's photos | 0.751, 0.797, 0.842 | 0.750, 0.769, 0.830 | 0.745, 0.804, 0.793 | v8's mesh | 0.756, 0.751, 0.804 |
+| The head's hold | 0.014 mm | 0.64 mm | 0.0135 mm | 0.0135 mm | 0.0135 mm |
+| Control: tip while cutting | 0.017 mm | 0.645 mm | 0.014 mm | 0.014 mm | 0.014 mm |
+| Evidence: quotes found | 76, 0 missing | 61, 1 elsewhere | (v6's facts) | (v8's) | 52, 2 not found (one quote's brackets) |
+| v4's faults: pedestal, shards, holes | none | no pedestal, no shards; a gap under the head | none | none | none; a patch hangs in the work area |
+| Review | approved | approved | rejected (the shield) | approved | rejected (the mesh) |
+| Time; calls | (chat) | 54.4 min; 100 | (chat) | (chat) | 45.5 min to submit; 101 |
+
+- **So** [INFERENCE]: the silhouette match does not see what Daniel rejected v10 for; it sees the
+  outline only. The agent's process held (no held-back file, the right hold, a clean dry run,
+  the program on its path), while the mesh and the stand-ins fell short of the chat's v9 from
+  the other circle.
+
+**Tool gaps found in the agent's build from video** (the agent's eight, in its worklog, and the
+checking chat's):
+1. **The person reviews frames and cut-outs without seeing them** (the chat; Daniel): the
+   dashboard shows no frame sheet, pick or cut-out sheet, and a question can carry no image. The
+   job's page should show them.
+2. **The cut-outs are shown to the person only after failed tries** (the chat; Daniel): the
+   procedure asks the person to draw after two or three tries, so a cut-out the agent judges
+   right is never seen.
+3. **A large, uneven patch passes unreported** (the chat): no warning gives a patch's size or
+   how far it is from flat.
+4. **`inspect_geometry`'s views render as speckle** on a 40000-face mesh (agent's gap 1).
+5. **`footprint_deg` is null** when the lowest band is a foot under the body, and no tool scans
+   yaw by plan area (agent's gap 2).
+6. **A track from a SAM box alone lost the machine** on the portrait clip; from a finished mask it
+   held (agent's gap 3).
+7. **`preview_twin` stops when one patch no longer finds its hole** (agent's gap 4).
+8. **No tool renders a document's page** (agent's gap 5).
+9. **Stand-in solids repeat only in a line** (agent's gap 6; ten pockets typed by hand).
+10. **`set_scale_length` cannot leave out a foot or say what the cited height spans** (agent's
+    gap 7).
+11. **No image library in the backend environment** for its own contact sheets (agent's gap 8).
 
 ## Beside the phases
 - **The lab's iRC program** (expected the week of 2026-11-30): run on `igus/rebel6dof02@v5`, as the
