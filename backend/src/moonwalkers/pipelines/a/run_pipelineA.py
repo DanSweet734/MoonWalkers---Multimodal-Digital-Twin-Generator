@@ -7,9 +7,9 @@ import ollama
 # Add project root to path so module imports work smoothly
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '../../../')))
 
-from src.pipelines.pipeline_a.ocr_extractor import extract_nameplate_info, get_active_nameplate_image
-from src.pipelines.pipeline_a.pdf_parser import extract_brochure_specs, get_active_datasheet
-from src.pipelines.pipeline_a.graph_ingest import ingest_pipeline_a_data, check_existing_twin
+from backend.src.moonwalkers.pipelines.a.ocr_extractor import extract_nameplate_info, get_active_nameplate_image
+from backend.src.moonwalkers.pipelines.a.pdf_parser import extract_brochure_specs, get_active_datasheet
+from backend.src.moonwalkers.pipelines.a.graph_ingest import ingest_pipeline_a_data, check_existing_twin
 
 def extract_metadata_with_ai(filename, full_text):
     """
