@@ -189,6 +189,23 @@ agent run"):
   its head rests 0.64 mm low; the agent again wrote its own views, sections and extents, and
   scripted the non-manifold check to find a clean cut edge (the plan lists ten gaps).
 
+**How the video tools did in the agent's first build from video** (`haas/tm1@v10`, run
+`haas-tm1/runs/2026-12-02_run-001`, 2026-12-02; [docs/video-plan.md](video-plan.md), "The agent's
+build from the higher circle"):
+- **`preview_video_frames` and `add_video_frame`:** 3 sheets and 4 frames; the agent picked by
+  eye and asked Daniel to review its picks, but its question named an image in its own
+  scratchpad, which the dashboard does not show: Daniel answered without seeing the frames.
+- **`track_video_frames`:** a SAM box alone lost the machine about 20 s into the portrait clip;
+  from the agent's finished cut-out of one frame, the track held the machine round the whole
+  clip, and two frames took their cut-outs from it with one edit each.
+- **`pick_video_frames`:** not used (the frames were already chosen by eye when the good track
+  came).
+- **`set_photo` and `preview_cutouts`:** three tries on one frame, right by the agent's eye; the
+  procedure asks the person to draw only after failed tries, so Daniel saw no cut-out.
+- **The patches:** one patch closed a large, uneven opening across the column's front with a fan
+  that hangs in the work area; nothing reports a patch's size or flatness.
+- **The hold:** decision 0034's, as the procedure now says (v5's fault gone).
+
 ## Commands people run
 From `backend/` with `uv run python -m ...`; CLAUDE.md lists them all.
 
