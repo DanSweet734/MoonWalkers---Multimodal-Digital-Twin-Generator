@@ -1,0 +1,388 @@
+{
+  "schema_version": "0.2.0",
+  "result_id": "res-try-d-fact-graph-d",
+  "job_id": "try-d-fact-graph",
+  "pipeline": "D",
+  "input_types": [
+    "pdf_catalog"
+  ],
+  "produced_at": "2026-12-02T23:32:12.796992Z",
+  "produced_by": "pipeline-d catalog 0.2.0",
+  "sources": [
+    {
+      "source_id": "src-t33901-ds",
+      "kind": "file",
+      "input_type": "pdf_catalog",
+      "uri": "machines/grizzly-t33901/inputs/documents/t33901_ds.pdf",
+      "title": "t33901_ds.pdf",
+      "sha256": "79fada2e0937db13557d673b9f94aade887e1afca8de0dbde0692d48281fb09e",
+      "retrieved_at": "2026-12-02T23:13:02.000336Z",
+      "license_note": null
+    }
+  ],
+  "identity": null,
+  "facts": [
+    {
+      "key": "catalog_04a17b9cc75f_p001_product_dimensions_weight",
+      "value": "108 lbs.",
+      "unit": null,
+      "original": "108 lbs.",
+      "confidence": 0.7,
+      "citations": [
+        {
+          "source_id": "src-t33901-ds",
+          "locator": "PDF p. 1",
+          "quote": "Weight ... 108 lbs."
+        }
+      ]
+    },
+    {
+      "key": "catalog_04a17b9cc75f_p001_product_dimensions_width_side_to_side_x_depth_front_to_back",
+      "value": "15 x 25-1/2 x 39 in.",
+      "unit": null,
+      "original": "15 x 25-1/2 x 39 in.",
+      "confidence": 0.7,
+      "citations": [
+        {
+          "source_id": "src-t33901-ds",
+          "locator": "PDF p. 1",
+          "quote": "Width (side-to-side) x Depth (front-to-back) x Height ... 15 x 25-1/2 x 39 in."
+        }
+      ]
+    },
+    {
+      "key": "catalog_04a17b9cc75f_p001_product_dimensions_footprint_length_x_width",
+      "value": "18 x 10-1/2 in.",
+      "unit": null,
+      "original": "18 x 10-1/2 in.",
+      "confidence": 0.7,
+      "citations": [
+        {
+          "source_id": "src-t33901-ds",
+          "locator": "PDF p. 1",
+          "quote": "Footprint (Length x Width) ... 18 x 10-1/2 in."
+        }
+      ]
+    },
+    {
+      "key": "catalog_04a17b9cc75f_p001_shipping_dimensions_type",
+      "value": "Cardboard",
+      "unit": null,
+      "original": "Cardboard",
+      "confidence": 0.7,
+      "citations": [
+        {
+          "source_id": "src-t33901-ds",
+          "locator": "PDF p. 1",
+          "quote": "Type ... Cardboard"
+        }
+      ]
+    },
+    {
+      "key": "catalog_04a17b9cc75f_p001_shipping_dimensions_weight",
+      "value": "116 lbs.",
+      "unit": null,
+      "original": "116 lbs.",
+      "confidence": 0.7,
+      "citations": [
+        {
+          "source_id": "src-t33901-ds",
+          "locator": "PDF p. 1",
+          "quote": "Weight ... 116 lbs."
+        }
+      ]
+    },
+    {
+      "key": "catalog_04a17b9cc75f_p001_shipping_dimensions_length_x_width_x_height",
+      "value": "36 x 23 x 14 in.",
+      "unit": null,
+      "original": "36 x 23 x 14 in.",
+      "confidence": 0.7,
+      "citations": [
+        {
+          "source_id": "src-t33901-ds",
+          "locator": "PDF p. 1",
+          "quote": "Length x Width x Height ... 36 x 23 x 14 in."
+        }
+      ]
+    },
+    {
+      "key": "catalog_04a17b9cc75f_p001_main_type",
+      "value": "TEFC Capacitor-Start Induction",
+      "unit": null,
+      "original": "TEFC Capacitor-Start Induction",
+      "confidence": 0.7,
+      "citations": [
+        {
+          "source_id": "src-t33901-ds",
+          "locator": "PDF p. 1",
+          "quote": "Type ... TEFC Capacitor-Start Induction"
+        }
+      ]
+    },
+    {
+      "key": "catalog_04a17b9cc75f_p001_operation_information_type",
+      "value": "Bench",
+      "unit": null,
+      "original": "Bench",
+      "confidence": 0.7,
+      "citations": [
+        {
+          "source_id": "src-t33901-ds",
+          "locator": "PDF p. 1",
+          "quote": "Type ... Bench"
+        }
+      ]
+    },
+    {
+      "key": "catalog_04a17b9cc75f_p001_operation_information_swing",
+      "value": "14 in.",
+      "unit": null,
+      "original": "14 in.",
+      "confidence": 0.7,
+      "citations": [
+        {
+          "source_id": "src-t33901-ds",
+          "locator": "PDF p. 1",
+          "quote": "Swing ... 14 in."
+        }
+      ]
+    },
+    {
+      "key": "catalog_04a17b9cc75f_p001_operation_information_spindle_travel",
+      "value": "3-1/4 in.",
+      "unit": null,
+      "original": "3-1/4 in.",
+      "confidence": 0.7,
+      "citations": [
+        {
+          "source_id": "src-t33901-ds",
+          "locator": "PDF p. 1",
+          "quote": "Spindle Travel ... 3-1/4 in."
+        }
+      ]
+    },
+    {
+      "key": "catalog_04a17b9cc75f_p001_operation_information_max_distance_from_spindle_to_column",
+      "value": "7 in.",
+      "unit": null,
+      "original": "7 in.",
+      "confidence": 0.7,
+      "citations": [
+        {
+          "source_id": "src-t33901-ds",
+          "locator": "PDF p. 1",
+          "quote": "Max. Distance From Spindle to Column ... 7 in."
+        }
+      ]
+    },
+    {
+      "key": "catalog_04a17b9cc75f_p001_operation_information_max_distance_from_spindle_to_table",
+      "value": "15-7/8 in.",
+      "unit": null,
+      "original": "15-7/8 in.",
+      "confidence": 0.7,
+      "citations": [
+        {
+          "source_id": "src-t33901-ds",
+          "locator": "PDF p. 1",
+          "quote": "Max. Distance From Spindle to Table ... 15-7/8 in."
+        }
+      ]
+    },
+    {
+      "key": "catalog_04a17b9cc75f_p001_operation_information_range_of_spindle_speeds",
+      "value": "340 - 2860 RPM",
+      "unit": null,
+      "original": "340 - 2860 RPM",
+      "confidence": 0.7,
+      "citations": [
+        {
+          "source_id": "src-t33901-ds",
+          "locator": "PDF p. 1",
+          "quote": "Range of Spindle Speeds ... 340 - 2860 RPM"
+        }
+      ]
+    },
+    {
+      "key": "catalog_04a17b9cc75f_p002_spindle_information_distance_from_spindle_to_base",
+      "value": "23-3/8 in.",
+      "unit": null,
+      "original": "23-3/8 in.",
+      "confidence": 0.7,
+      "citations": [
+        {
+          "source_id": "src-t33901-ds",
+          "locator": "PDF p. 2",
+          "quote": "Distance From Spindle to Base ... 23-3/8 in."
+        }
+      ]
+    },
+    {
+      "key": "catalog_04a17b9cc75f_p002_spindle_information_quill_diameter",
+      "value": "1.85 in.",
+      "unit": null,
+      "original": "1.85 in.",
+      "confidence": 0.7,
+      "citations": [
+        {
+          "source_id": "src-t33901-ds",
+          "locator": "PDF p. 2",
+          "quote": "Quill Diameter ... 1.85 in."
+        }
+      ]
+    },
+    {
+      "key": "catalog_04a17b9cc75f_p002_table_information_table_swing",
+      "value": "360 deg.",
+      "unit": null,
+      "original": "360 deg.",
+      "confidence": 0.7,
+      "citations": [
+        {
+          "source_id": "src-t33901-ds",
+          "locator": "PDF p. 2",
+          "quote": "Table Swing ... 360 deg."
+        }
+      ]
+    },
+    {
+      "key": "catalog_04a17b9cc75f_p002_table_information_table_length",
+      "value": "11-1/4 in.",
+      "unit": null,
+      "original": "11-1/4 in.",
+      "confidence": 0.7,
+      "citations": [
+        {
+          "source_id": "src-t33901-ds",
+          "locator": "PDF p. 2",
+          "quote": "Table Length ... 11-1/4 in."
+        }
+      ]
+    },
+    {
+      "key": "catalog_04a17b9cc75f_p002_table_information_table_width",
+      "value": "11-1/4 in.",
+      "unit": null,
+      "original": "11-1/4 in.",
+      "confidence": 0.7,
+      "citations": [
+        {
+          "source_id": "src-t33901-ds",
+          "locator": "PDF p. 2",
+          "quote": "Table Width ... 11-1/4 in."
+        }
+      ]
+    },
+    {
+      "key": "catalog_04a17b9cc75f_p002_table_information_table_thickness",
+      "value": "1-1/16 in.",
+      "unit": null,
+      "original": "1-1/16 in.",
+      "confidence": 0.7,
+      "citations": [
+        {
+          "source_id": "src-t33901-ds",
+          "locator": "PDF p. 2",
+          "quote": "Table Thickness ... 1-1/16 in."
+        }
+      ]
+    },
+    {
+      "key": "catalog_04a17b9cc75f_p002_table_information_number_of_t_slots",
+      "value": "4",
+      "unit": null,
+      "original": "4",
+      "confidence": 0.7,
+      "citations": [
+        {
+          "source_id": "src-t33901-ds",
+          "locator": "PDF p. 2",
+          "quote": "Number of T-Slots ... 4"
+        }
+      ]
+    },
+    {
+      "key": "catalog_04a17b9cc75f_p002_table_information_t_slot_size",
+      "value": "9/16 in.",
+      "unit": null,
+      "original": "9/16 in.",
+      "confidence": 0.7,
+      "citations": [
+        {
+          "source_id": "src-t33901-ds",
+          "locator": "PDF p. 2",
+          "quote": "T-Slot Size ... 9/16 in."
+        }
+      ]
+    },
+    {
+      "key": "catalog_04a17b9cc75f_p002_table_information_floor_to_table_height",
+      "value": "9-5/8 - 24 in.",
+      "unit": null,
+      "original": "9-5/8 - 24 in.",
+      "confidence": 0.7,
+      "citations": [
+        {
+          "source_id": "src-t33901-ds",
+          "locator": "PDF p. 2",
+          "quote": "Floor-To-Table Height ... 9-5/8 - 24 in."
+        }
+      ]
+    },
+    {
+      "key": "catalog_04a17b9cc75f_p002_other_related_information_base_length",
+      "value": "18 in.",
+      "unit": null,
+      "original": "18 in.",
+      "confidence": 0.7,
+      "citations": [
+        {
+          "source_id": "src-t33901-ds",
+          "locator": "PDF p. 2",
+          "quote": "Base Length ... 18 in."
+        }
+      ]
+    },
+    {
+      "key": "catalog_04a17b9cc75f_p002_other_related_information_base_width",
+      "value": "10-1/2 in.",
+      "unit": null,
+      "original": "10-1/2 in.",
+      "confidence": 0.7,
+      "citations": [
+        {
+          "source_id": "src-t33901-ds",
+          "locator": "PDF p. 2",
+          "quote": "Base Width ... 10-1/2 in."
+        }
+      ]
+    },
+    {
+      "key": "catalog_04a17b9cc75f_p002_other_related_information_column_diameter",
+      "value": "3-1/8 in.",
+      "unit": null,
+      "original": "3-1/8 in.",
+      "confidence": 0.7,
+      "citations": [
+        {
+          "source_id": "src-t33901-ds",
+          "locator": "PDF p. 2",
+          "quote": "Column Diameter ... 3-1/8 in."
+        }
+      ]
+    }
+  ],
+  "parts": [],
+  "scale": null,
+  "joints": [],
+  "control": [],
+  "issues": [
+    {
+      "severity": "info",
+      "message": "Read 2 page(s), 549 word(s): 74 labelled value(s) and 1 part-number candidate(s). 1 embedded image(s) were found and not imported.",
+      "ref": "src-t33901-ds"
+    }
+  ],
+  "needs_human_review": true
+}

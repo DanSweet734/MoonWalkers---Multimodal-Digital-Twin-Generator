@@ -167,6 +167,7 @@ worker and run everywhere. Results on Grizzly's T33901 PDFs: `docs/worklog/2026-
 | `d/catalog_parser.py` | `parse_catalog()` reads a PDF's text, text boxes and images (pdfminer.six); `part_candidates()` finds labelled part numbers |
 | `d/catalog_worker.py` | `read()` runs the parser in a temporary folder; `main()` handles the isolated worker protocol |
 | `d/catalog_facts.py` | `labelled_values()` reads "label ..... value" lines and their headings from page text; no PDF library |
+| `d/cad/` | A result's catalog facts fill a CadQuery template, opened in Blender; standalone, no twin ([pipeline-d-cad.md](pipeline-d-cad.md), decision 0044) |
 | `d/octopart.py` | `input_url()` validates inputs; `candidates()` finds exact links; `extract()` reads unique Product metadata |
 | `d/browser_worker.py` | `collect()` drives navigation/extraction; `main()` handles the isolated worker protocol |
 | `tests/test_pipeline_d.py` | Offline parser, worker, adapter, contract, registration and orchestrator checks, for Octopart and for PDF catalogs |

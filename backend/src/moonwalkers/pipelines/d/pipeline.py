@@ -32,21 +32,28 @@ CANDIDATE_CITATIONS = 3
 
 def run_worker(
     python: str | None,
-    script: str,
+    script: str | Path,
     request: dict[str, Any],
     timeout: float,
     name: str,
     limit: int,
+    *,
+    variable: str = PYTHON_VARIABLE,
+    environment: str = "Pipeline D's environment",
+    setup: str = "docs/setup/pipeline-d-octopart.md",
 ) -> dict[str, Any]:
-    """Run one of Pipeline D's worker scripts in its own Python: JSON in, JSON out."""
-    python = python or os.environ.get(PYTHON_VARIABLE)
+    """Run one of Pipeline D's worker scripts in its own Python: JSON in, JSON out.
+
+    ``script`` is a file name beside this module, or a path (the CadQuery worker, decision 0044).
+    ``python`` defaults to the environment variable ``variable``; ``setup`` names its guide.
+    """
+    python = python or os.environ.get(variable)
     if not python:
         return {
             "status": "error",
-            "message": f"Set {PYTHON_VARIABLE} to Pipeline D's environment's Python. "
-            "See docs/setup/pipeline-d-octopart.md.",
+            "message": f"Set {variable} to {environment}'s Python. See {setup}.",
         }
-    worker = Path(__file__).with_name(script)
+    worker = script if isinstance(script, Path) else Path(__file__).with_name(script)
     try:
         completed = subprocess.run(
             [python, str(worker)],

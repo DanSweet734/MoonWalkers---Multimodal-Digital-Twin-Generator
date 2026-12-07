@@ -10,7 +10,10 @@ Pipeline D registers an Octopart adapter and, since 2026-11-11, reads PDF catalo
 (decision 0034, proposed). See [setup, inputs and limitations](setup/pipeline-d-octopart.md). Its
 real path is `backend/src/moonwalkers/pipelines/d/`. A PDF's labelled values come back as text
 facts cited to their page, not as SI values and not as the machine's identity, so the example
-below (an identity and `spindle_travel` in metres) is still illustrative.
+below (an identity and `spindle_travel` in metres) is still illustrative. Since 2026-12-02 a
+standalone command reads such a result into SI values and fills a CadQuery template, which
+Blender opens (decision 0044, proposed; [setup](setup/pipeline-d-cad.md)). It builds no twin and
+changes nothing in the result.
 
 ## What you build
 - **One class** that implements `Pipeline.run(job_id, sources) -> PipelineResult`
