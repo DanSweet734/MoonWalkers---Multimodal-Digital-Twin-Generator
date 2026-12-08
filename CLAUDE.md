@@ -7,6 +7,19 @@ catalogs) into **functional digital twins** exported as OpenUSD (`.usd`) for NVI
 Dr. Thomas Lu). Full background: `docs/research/project-context.md` (read sections as needed, don't load it all).
 
 ## Current phase: the video plan, Phase 4 (b) - SAM 2 tracking across frames (starting 2026-11-30)
+**`haas/tm1@v10`, the agent's first build from video, is done and rejected** (branch
+`feat/tm1-v10-agent-video-build`; run `2026-12-02_run-001`, transcript `015f102b`; the higher
+circle `20261119_133841.mp4`): 45.5 min to `submit_twin`, 101 MCP calls to 25 tools, no held-back
+file, decision 0034's hold (the procedure now states it, step 5b item 3), validators clean.
+Daniel's Isaac Sim check: levels 1-3 for the joints and O40001 (tip 0.014 mm cutting);
+**rejected** ("Mesh is noticeably weaker than previous versions"): a patch across the column's
+front hangs in the work area, a tall narrow mesh from close frames, plainer stand-ins; IoU on
+v3's photos 0.756, 0.751, 0.804. Daniel reviewed the frame picks without seeing them and was
+never shown a cut-out. Eleven tool gaps: `docs/video-plan.md`, "The agent's build from the
+higher circle (2026-12-02)". The advisors' page: https://claude.ai/artifact/TPQkoEC8sBVrwEX4RcRnME
+(meeting 2026-12-03; record their answers after it); then
+three fixes (frames and cut-outs shown in the dashboard, a large-patch warning, cut-outs always
+shown to the person).
 **`haas/tm1@v9` is done: levels 1-3 met (Daniel's Isaac Sim check), approved by Daniel in the dashboard ("Best one yet for video and image inputs"), so requests reuse it; PR #45 merged on his word (2026-11-30)** (branch
 `feat/tm1-v9-carousel-shield`; run `2026-11-30_run-004`, `part_cutting/2026-11-30_spec/
 compose_v9.py`; his word: "let's go your recommendation"): v8 with only the carousel's shield

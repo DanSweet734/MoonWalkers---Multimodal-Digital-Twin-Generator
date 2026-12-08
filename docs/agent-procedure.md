@@ -356,6 +356,10 @@ decision 0027 and its updates) is a worked example.
    `method`.
    - **An arm** (decision 0032): `hold_drive` (stiffness 10000, damping 200, with `why`) when
      driven joints must hold a pose under gravity; the default (100, 20) sags about a degree.
+   - **A mill's sliding axes** (decision 0034): `hold_drive` stiffness 100000, damping 632.5
+     (critically damped), so a head carried on Z rests within about 0.1 mm. The arm's (10000,
+     200) left the TM-1's head 0.64 mm low and its tool tip 0.645 mm off the program's path
+     (`haas/tm1@v5`, 2026-11-26).
      `self_collision` "check" adds `checks/self_collision.usdc`, where the parts no joint joins
      collide; set "on" only after a person's check of that file shows no jam.
 4. **`set_cut_list`:** an ordered list; a face goes to the first entry whose shape holds its

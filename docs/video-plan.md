@@ -946,9 +946,257 @@ fresh frames used tracked cut-outs."
 
 **For the next phase:**
 - **The next TM-1 build from fresh frames:** its cut-outs tracked from one finished cut-out
-  (Daniel, 2026-11-30); `pick_video_frames` may propose the frames.
+  (Daniel, 2026-11-30); `pick_video_frames` may propose the frames. Planned below, "The agent's
+  build from the higher circle".
 - **Still open:** the runner's stale callback id; the hold check; the orthographic overlay
   cameras (Phase 3's list).
+
+### The agent's build from the higher circle (`haas/tm1@v10`, planned 2026-11-30)
+PR #45 was merged on Daniel's word (2026-11-30), after he approved v9 in the dashboard. Then
+his choices for the next TM-1 build, "Yes we'll do #1 first", before the advisors' page:
+- **Who builds:** a fresh Claude Code session, through the MCP tools, recorded by Daniel, as
+  Phase 2's v5. No agent has yet built a twin from video, or used `pick_video_frames` and
+  `track_video_frames` in a build.
+- **From which footage:** the higher circle, `20261119_133841.mp4` (30.1 s, portrait 4K, head
+  height, seeing over the guards onto the table; `inputs/SOURCES.md`). No build has generated
+  from it; v8 kept one of its frames (27.760 s) as evidence only.
+- **The cut-outs:** one frame's made right (the agent's edits, or Daniel's drawing when it
+  asks), then tracked to the other frames (Daniel, 2026-11-30, after the trial above).
+
+Branch `feat/tm1-v10-agent-video-build`, cut from `main` at `9d2873d`; its first commit is this
+plan. `feat/tm1-v9-carousel-shield` is kept (no word to delete it).
+
+#### What is different from v5's run, and what stays
+- **The same:** a dashboard job with "Build a new version" ticked; the Haas documents; the
+  held-back files (now also v7-v9's runs and the trial); level 3 by Haas's O40001; Daniel's
+  answers to the likely questions; the Isaac Sim checks (check guide sections 11 and 12).
+- **Different:**
+  - the job holds the video alone; the agent picks the frames (it may let a track propose
+    them) and asks Daniel to review the picks (procedure, step 2, item 3);
+  - one cut-out made right, then tracked (step 2, item 5, "Frames of one video");
+  - the procedure now states decision 0034's hold for a mill's sliding axes (step 5b, item 3),
+    the fault that cost v5 its precision (gap 1 of the second run). This plan's first commit
+    adds it;
+  - the MCP server starts afresh with 32 tools.
+- **The new version** will be `haas/tm1@v10`. `request_twin` after its submission should still
+  answer v9 (approved; v10 not reviewed).
+
+#### Limits of the test [INFERENCE]
+- **CLAUDE.md**, which every session loads, describes v7-v9 at length: the frames, the carousel's
+  drum and its cut, the stand-ins for the side guards and pendant, the hold. Named in the report
+  as a limit, as for v4's and v5's runs.
+- **The procedure** names the TM-1's picks on the lower circle and the tracked IoUs: the tools'
+  documentation, which the agent may read.
+- **No reference masks** exist for the higher circle's frames, so the tracked cut-outs are judged
+  by eye and by the mesh's match to v3's photos, not by IoU against a drawing.
+
+#### Daniel's run-sheet for the agent's build
+Two Claude Code sessions: **the agent** (a fresh one that builds, recorded) and **the checking
+chat** (the one that wrote this plan, or a new one started from this section). Keep them apart.
+
+1. **Before recording.** On `feat/tm1-v10-agent-video-build`, pulled. In `dashboard/`:
+   `npm run build`. In `backend/`, PowerShell: `$env:MOONWALKERS_GEN_ROOT = "C:\mw-gen"`, then
+   `uv run python -m moonwalkers.api`; open http://127.0.0.1:8000/.
+2. **The job, in the dashboard** (the upload form of `docs/setup/dashboard.md`, section 3,
+   step 6, with the video in place of photos): manufacturer `Haas Automation`, model `TM-1`,
+   **"Build a new version" ticked**. Pick the one video
+   `data/machines/haas-tm1/inputs/videos/20261119_133841.mp4` (the upload finds the file already
+   there by its SHA-256 and keeps one copy). Origin: "Filmed by Daniel Sweet in Dr. Li's lab,
+   CSUN, 2026-11-19; a second full circle round the TM-1 at head height; the team's own video;
+   internal research only; may show serial numbers, keep out of commits." Start the job. **Draw
+   nothing yet.** The checking chat reads the job's `request.json` before the agent starts.
+3. **Record** (the Snipping Tool or the Game Bar, Win+Alt+R; in parts is fine), and note the
+   start and end times.
+4. **The agent.** A new Claude Code session at the repository's root; paste the prompt below.
+   Allow its tool calls as they come.
+5. **Its questions.** The answers are Daniel's; each goes in the report as human help. Likely
+   ones, with suggested answers:
+   - *Its frame picks* (it names the sheet, each view's time and tile): check that each is the
+     view it names and holds as much of the machine as the clip allows; "Confirmed", or other
+     times.
+   - *It asks you to draw a cut-out:* draw it in the dashboard ("Edit the cut-out"), save and
+     preview, time it, then tell it "Drawn and saved; preview again". Or "Skip it".
+   - *Which length scales the twin:* "Your call: cite it, and log the disagreement" (v5's agent
+     asked; Daniel answered "Table length").
+   - *The carousel's pockets:* "10 pockets" (as v5).
+   - *An axis's direction or home that no source gives:* "A labelled stand-in, logged."
+   - *A spec warning it cannot clear:* "Your call: fix it, or say why in an issue."
+6. **After its submission.** It reports the reuse check, its comparison and a worklog summary,
+   and commits nothing. Stop the recording.
+7. **Isaac Sim, on the agent's run** (the checking chat gives the files): level 1 by eye on
+   `twin.usdc` (stands flat? shards? holes? the carousel's shield?); level 2 as in section 11;
+   level 3 as in section 12. Restart Isaac Sim before the program check.
+8. **Review in the dashboard:** Daniel's alone, once the checks are in.
+
+#### The agent's starter prompt
+```text
+Use the MoonWalkers MCP tools to build a new version of the Haas TM-1 twin, with a program it
+runs, for the open dashboard job (list_jobs finds it). The job holds one walkthrough video and
+no photos. Follow docs/agent-procedure.md, including step 2's video items (preview_video_frames,
+or track_video_frames and pick_video_frames to propose frames; ask me to review your picks;
+add_video_frame), its cut-outs (preview_cutouts, set_photo with edits, asking me to draw in the
+dashboard, and tracking one finished cut-out to the other frames with track_video_frames),
+section 5b (a machine of several parts), the spec warnings (5b, items 8-10) and step 3's
+programs.
+
+What you may read, and what not until you have submitted:
+- Read the Haas documents in data/machines/haas-tm1/inputs/documents/ yourself (listed in
+  data/machines/haas-tm1/inputs/SOURCES.md): the Toolroom Series sheet, the Toolroom addenda of
+  2002 and 2009, the TM-1 layout drawing, the mill operator's manuals of 2009 and 2023, and the
+  two saved web pages. Cite every fact with its PDF page and a short quote. Where sources
+  disagree, name both, pick one and say why. The machine's photos in
+  data/machines/haas-tm1/inputs/photos/ may be added as evidence (add_input, use "evidence")
+  where a part needs one; the generator takes frames of the job's video only.
+- You may read docs/agent-procedure.md, docs/tool-guide.md, the decision records in
+  docs/decisions/, and backend/src/moonwalkers/control/programs/haas-o40001-basic-program.json as
+  the format of a mill program. State its machine and setup for your own joints and frame, and
+  cite the manual's pages for the program yourself.
+- Do not open, until you have submitted: backend/src/moonwalkers/pipelines/b/haas_tm1.reference.json,
+  anything under data/machines/haas-tm1/part_cutting/ or data/machines/haas-tm1/runs/ other than
+  your own run, data/machines/haas-tm1/programs/, anything under data/scratch/ but your own dry
+  runs, the research notes on the TM-1 and on mill programs in docs/research/, the worklogs,
+  docs/lab-machines-plan.md, docs/lab-machines-report.md or docs/video-plan.md. Measure the mesh
+  yourself with the tools.
+
+While building:
+- Open every sheet and view the tools return: the frame sheets, the track's sheet, the cut-out
+  sheet, the mesh views, each part_<id> view and the photo overlays.
+- Get one frame's cut-out right first (SAM's box and points, and edits; after two or three
+  tries, ask me to draw it in the dashboard or to skip it), then track it to the other frames
+  and check each tracked cut-out on the sheet.
+- Act on every spec warning in preview_twin and dry_run_twin: fix it, or say why in an issue.
+- For level 3, record Haas's basic program O40001 (2023 Mill Operator's Manual, p. 102) as a
+  program_interpreter behaviour with add_control, so the build writes its program folder.
+- Ask me when a judgement changes the twin and the sources do not settle it. Install nothing.
+  Never review the twin. Write no serial number from the nameplate photo anywhere in docs/.
+
+Before submit_twin: dry_run_twin until it is clean (a submitted version is kept for good).
+Then submit_twin, and run both validators on the stored twin.usdc, every file in checks/ and
+the program folder's program.usdc: uv run python -m moonwalkers.usd.validate <file> and
+uv run omni_asset_validate <file>, from backend/.
+
+Afterwards:
+- Call request_twin for the TM-1 and report its message (a newer approved version may be
+  reused; say which and why).
+- Compare your facts with backend/src/moonwalkers/pipelines/b/haas_tm1.reference.json, and your
+  spec with data/machines/haas-tm1/runs/2026-11-30_run-004/geometry_spec.json (v9, approved, from
+  the lower circle's frames) and data/machines/haas-tm1/runs/2026-11-11_run-003/geometry_spec.json
+  (v3, approved, from photos). Report every difference, and which you think is right and why.
+- Write a summary of the session in docs/worklog/<today's date>.md: the tools you called, in
+  order; your choices and why; the frames you picked and my review of them; the questions you
+  asked me and my answers; the cut-outs I drew; the spec warnings and what you did with each;
+  the results; anything that went wrong; the tool gaps you found. Do not commit.
+```
+
+#### Then the checking chat
+- **Before the agent starts:** read the job's `request.json` (the video's source, the machine,
+  `new_version` true).
+- **While the agent builds:** walk Daniel through the run-sheet; it does not build, and does not
+  answer the agent's questions for him.
+- **After the submission, check the agent's run** (from `backend/`), as Phase 2 did:
+  - the transcript: no held-back path in any tool call before `submit_twin`; the MCP calls by
+    tool; the frames picked and Daniel's review; the cut-outs drawn and tracked;
+  - the quotes (`... pipelines.b.quotes <run>/reference_facts.json <run>/geometry_spec.json
+    --data ../data`);
+  - both validators on `twin.usdc`, every check file and `program.usdc`;
+  - the hold set (decision 0034's or not), and the spec warnings on the stored run;
+  - no serial number in the agent's worklog entry.
+- **The scorecard** (decision 0039): `... pipelines.b.score <run> --photos
+  ../data/machines/haas-tm1/runs/2026-11-11_run-003 [--recording <csv> ...]`, v10 beside v3, v5,
+  v8 and v9 on v3's photos (one key); v4's faults (pedestal, shards, holes) and the carousel's
+  shield present or not; the session's time and calls, and Daniel's review and drawing time.
+- **Level 3:** `... control compare <recording.csv> <folder>/trajectory.json`.
+- **Then:** this section's record, the tool guide's "How the tools did", the worklog, the README
+  and CLAUDE.md; a pull request; stop.
+
+- [x] Daniel's choices: a fresh agent session; the higher circle; tracked cut-outs
+- [x] The run-sheet and starter prompt (this section); Daniel started the session (2026-12-02,
+      job `haas-tm1/runs/2026-12-02_run-001`, checked before the agent started)
+- [x] **Check (Daniel, 2026-12-02):** levels 1 to 3 in Isaac Sim for the joints and program;
+      **rejected in the dashboard** for its mesh
+- [x] The scorecard against v3, v5, v8 and v9; the tool gaps (below); pull request; stop
+
+### The agent's build from the higher circle (2026-12-02)
+The record: the agent's own entry in [worklog 2026-12-02](worklog/2026-12-02.md) ("haas/tm1@v10:
+the agent's build from the higher circle"), the checking chat's entry there, and the run's
+`RUN.md`.
+- **The session** (transcript `015f102b`): a fresh Claude Code session, about 55 min by
+  Daniel's clock (07:37 to 08:32 Pacific); 101 MCP calls to 25 of the 32 tools, `submit_twin`
+  at 45.5 min. No held-back path before `submit_twin`.
+- **The frames:** picked by eye (`preview_video_frames`, 3 sheets) at 0.00 s (back-left),
+  9.05 s (front-left) and 17.38 s (front-right), with 26.53 s (back-right) as evidence. Its
+  first track, from a SAM box, lost the machine about 20 s in, so `pick_video_frames` was not
+  used. The higher circle was filmed close: the 0.00 s frame sees the back cabinet side on, the
+  17.38 s one the pendant face on.
+- **The cut-outs:** the front-left frame right on the agent's third SAM try (7 edits); tracked
+  from it round the whole clip, the other two with one edit each. Daniel drew none, and was not
+  shown them.
+- **Its three questions** (Daniel took the recommended answer each time):
+  1. the frame picks: "3 corners, no back-right". The question named an image in the agent's
+     scratchpad; Daniel answered without seeing the frames;
+  2. the scale: "Height 109 in" (width then -7%, depth +4.5%);
+  3. the left guard: "Stand-in guard" (the generated one stood inside the table's reach).
+- **What it built:** `haas/tm1@v10`: the frame and the head cut from the mesh, stand-ins for
+  the spindle nose, table, saddle, carousel (under the kept housing) and the left guard;
+  decision 0034's hold; O40001's program folder. Both validators clean on all five files;
+  `dry_run_twin` clean on its first call, with one spec warning (the base's foot) explained in
+  an issue.
+
+**Daniel's Isaac Sim check (2026-12-02; the run's `RUN.md`):** `twin.usdc` "didn't move";
+`checks/slide.usdc`'s "animations looked smooth despite clipping with the weak mesh"; the
+program "looked like it performed well all things considered". The recordings: at rest the head
+holds at -0.0135 to -0.016 mm; each axis reaches its upper end within 0.003 mm at 84.7 mm/s;
+O40001's tip within 0.014 mm of the path while cutting, every block within 0.01 s, as v9.
+**Rejected in the dashboard:** "Mesh is noticeably weaker than previous versions." Requests
+keep reusing v9.
+
+**What is wrong with it** (the checking chat; renders in `data/scratch/2026-12-02_v10-check/`):
+1. **A patch hangs in the work area.** One patch closes the opening the head, the strands under
+   it and the generated carriages left in the column's front: one large, uneven hole, closed
+   with a fan from under the head down to the table, which passes through it.
+2. **The mesh:** a tall, narrow block with a solid back and right side, from close frames.
+3. **The stand-ins are plainer than v9's:** one guard, the left; a plain table with tall end
+   blocks (no T-slots, though cited; no vises); a plain saddle and nose (its spin cannot be
+   seen).
+
+**The scorecard** (decision 0039), on v3's photos (`--photos`, one key):
+
+| Measure (target) | `v3` (chat, photos) | `v5` (agent, photos) | `v8` (chat, lower circle) | `v9` (chat, v8's mesh) | `v10` (agent, higher circle) |
+|---|---|---|---|---|---|
+| Photo match on v3's photos | 0.751, 0.797, 0.842 | 0.750, 0.769, 0.830 | 0.745, 0.804, 0.793 | v8's mesh | 0.756, 0.751, 0.804 |
+| The head's hold | 0.014 mm | 0.64 mm | 0.0135 mm | 0.0135 mm | 0.0135 mm |
+| Control: tip while cutting | 0.017 mm | 0.645 mm | 0.014 mm | 0.014 mm | 0.014 mm |
+| Evidence: quotes found | 76, 0 missing | 61, 1 elsewhere | (v6's facts) | (v8's) | 52, 2 not found (one quote's brackets) |
+| v4's faults: pedestal, shards, holes | none | no pedestal, no shards; a gap under the head | none | none | none; a patch hangs in the work area |
+| Review | approved | approved | rejected (the shield) | approved | rejected (the mesh) |
+| Time; calls | (chat) | 54.4 min; 100 | (chat) | (chat) | 45.5 min to submit; 101 |
+
+- **So** [INFERENCE]: the silhouette match does not see what Daniel rejected v10 for; it sees the
+  outline only. The agent's process held (no held-back file, the right hold, a clean dry run,
+  the program on its path), while the mesh and the stand-ins fell short of the chat's v9 from
+  the other circle.
+
+**Tool gaps found in the agent's build from video** (the agent's eight, in its worklog, and the
+checking chat's):
+1. **The person reviews frames and cut-outs without seeing them** (the chat; Daniel): the
+   dashboard shows no frame sheet, pick or cut-out sheet, and a question can carry no image. The
+   job's page should show them.
+2. **The cut-outs are shown to the person only after failed tries** (the chat; Daniel): the
+   procedure asks the person to draw after two or three tries, so a cut-out the agent judges
+   right is never seen.
+3. **A large, uneven patch passes unreported** (the chat): no warning gives a patch's size or
+   how far it is from flat.
+4. **`inspect_geometry`'s views render as speckle** on a 40000-face mesh (agent's gap 1).
+5. **`footprint_deg` is null** when the lowest band is a foot under the body, and no tool scans
+   yaw by plan area (agent's gap 2).
+6. **A track from a SAM box alone lost the machine** on the portrait clip; from a finished mask it
+   held (agent's gap 3).
+7. **`preview_twin` stops when one patch no longer finds its hole** (agent's gap 4).
+8. **No tool renders a document's page** (agent's gap 5).
+9. **Stand-in solids repeat only in a line** (agent's gap 6; ten pockets typed by hand).
+10. **`set_scale_length` cannot leave out a foot or say what the cited height spans** (agent's
+    gap 7).
+11. **No image library in the backend environment** for its own contact sheets (agent's gap 8).
 
 ## Beside the phases
 - **The lab's iRC program** (expected the week of 2026-11-30): run on `igus/rebel6dof02@v5`, as the
