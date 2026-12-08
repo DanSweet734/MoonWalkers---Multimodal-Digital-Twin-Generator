@@ -357,6 +357,24 @@ figure {
   max-width: 420px;
 }
 
+/* A photo with what its cut-out leaves out dimmed (decision 0044). */
+.cutout-thumb {
+  position: relative;
+  background: #808080; /* the grey the generator's cut-out sheet puts behind the machine */
+}
+
+.cutout-thumb img:first-child {
+  opacity: 0.15;
+}
+
+.gallery .cutout-thumb img.kept {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  border-color: transparent;
+  background: transparent;
+}
+
 figcaption {
   font-size: 0.85rem;
   color: var(--muted);

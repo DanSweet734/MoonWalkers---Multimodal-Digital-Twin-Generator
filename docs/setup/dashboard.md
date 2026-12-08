@@ -141,6 +141,23 @@ uv run python -m moonwalkers.pipelines.b cutouts ../data/scratch/2026-11-25_cuto
 ```
 It prints each photo's IoU against v3's mask (no target in this phase, the plan says).
 
+## 3c. Reviewing the agent's frames and cut-outs (decision 0044)
+When the agent asks about its frame picks or cut-outs, open the job's page:
+- **For your review**, above the photos, holds what the agent made before generating, grouped
+  by video:
+  - the video's contact sheet (every few frames, with each frame's time and sharpness);
+  - the frames it proposes (`pick_video_frames`);
+  - each track (`track_video_frames`), the newest first, with how it was prompted;
+  - then the cut-out sheet, each photo as the 3D generator gets it.
+
+  Each shows when it was made and opens full size. The page fetches a sheet again when the
+  agent rewrites it.
+- **Photos:** each photo the last cut-out preview showed is drawn with what the cut-out leaves
+  out greyed, so a wrong cut-out shows at a glance; "Edit the cut-out" changes it.
+- Tried on 2026-12-07 on the real `haas-tm1/2026-12-02_run-001` (`haas/tm1@v10`): the frame
+  sheet, two tracks and the cut-out sheet listed, and the three fed frames greyed outside the
+  machine (headless Edge).
+
 ## 4. Real reviews
 A review on the real data is a real decision, kept with the twin version (decision 0015). Reviews
 are added, never edited: a later review of the same version decides from then on.

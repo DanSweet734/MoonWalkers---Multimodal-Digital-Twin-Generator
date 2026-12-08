@@ -1219,6 +1219,25 @@ modules carry ruff findings and import packages not in `pyproject.toml` (pdfplum
 neo4j, ollama, paddleocr); `pipelines/a/__init__.py` does not import them, so nothing else is
 affected. Reported to Daniel, left to her (her pipeline).
 
+### Fix 1: the frames and cut-outs on the job's page (2026-12-07)
+Tool gaps 1 and 2 (above): the person was asked to review frames and cut-outs they could not see.
+[Decision 0044](decisions/0044-showing-the-person-what-they-review.md) (proposed):
+- **The API:** a job's `review` lists, for each video, its contact sheet, its proposed frames and
+  its tracks (the newest first, with how each was prompted), then the cut-out sheet, each with
+  when it was last written (`workspace/files.py`, `run_review`).
+- **The dashboard:** a section "For your review" above the photos, grouped by video, with what to
+  check on each. Each photo the last preview showed is drawn with what its cut-out leaves out
+  greyed (`components/media.tsx`, `lib/review.ts`).
+- **The images:** a several-part preview's `parts.png`, `cuts.png` and the parts over each fed
+  photo are now listed too.
+- **Tried on v10's run** (headless Edge, the real data, read-only): the frame sheet, tracks 2 and
+  1 ("from the cut-out of src-frame-59b596825caf (9.05 s); 1805 frames tracked", "from a SAM box
+  at 14.05 s"), the cut-out sheet, and the three fed frames greyed outside the machine. v10's
+  picks were never written to the run (no `frames/<video>_picks.png`), so none is listed.
+- **Tests:** backend `test_workspace_files.py` and `test_api.py`; dashboard `review.test.ts`.
+- **Next:** fix 3 (the agent's procedure points the person to "For your review" and always shows
+  the cut-outs), then fix 2 (the patch warning).
+
 ### Filming the TM-1 again (for the third agent run)
 What the last clips taught, and so what to film [INFERENCE unless cited]:
 - Both 2026-11-19 circles are portrait 4K at about 60 fps, and on neither does any frame hold the

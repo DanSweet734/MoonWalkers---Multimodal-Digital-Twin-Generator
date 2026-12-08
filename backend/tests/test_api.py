@@ -489,3 +489,19 @@ def test_an_uploaded_video_starts_a_job_that_waits_for_the_agent_to_take_frames(
     assert (data_dir / job["videos"][0]["uri"]).read_bytes() == MP4
     sources = (data_dir / "machines/haas-tm1/inputs/SOURCES.md").read_text(encoding="utf-8")
     assert "| videos/" in sources and "Filmed by D" in sources
+    assert response.json()["review"] == []  # nothing made yet for the person to review
+
+    # The agent's sheets (decision 0044): the frames, a track, then the cut-outs.
+    run_dir = data_dir / job["run"]
+    video_id = job["videos"][0]["source_id"]
+    for name in (f"frames/{video_id}.png", f"tracks/{video_id}_001/sheet.png", "cutouts/sheet.png"):
+        (run_dir / name).parent.mkdir(parents=True, exist_ok=True)
+        (run_dir / name).write_bytes(PNG)
+    detail = client.get(f"/api/jobs/{job['machine']}/{job['name']}").json()
+    assert [(s["kind"], s["video"]) for s in detail["review"]] == [
+        ("frames", video_id),
+        ("track", video_id),
+        ("cutouts", None),
+    ]
+    assert detail["review"][0]["label"] == "Frames of " + job["videos"][0]["uri"].split("/")[-1]
+    assert client.get(f"/api/files/{detail['review'][2]['path']}").status_code == 200

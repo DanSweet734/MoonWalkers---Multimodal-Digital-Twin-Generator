@@ -143,6 +143,8 @@ export interface JobDetail {
   notes: ReferenceFacts | null
   images: RunFile[]
   outputs: RunFile[]
+  /** the sheets the agent asks the person to review: each video's frames, proposed frames and tracks, then the cut-outs (decision 0044) */
+  review?: ReviewSheet[]
   /** what to ask Claude Code to build this job, while it is open */
   agent_prompt: string | null
   /** the photos' cut-outs can still change: the run has not generated its mesh and is not built (decisions 0029, 0041) */
@@ -288,6 +290,21 @@ export interface ReviewRequest {
   decision: 'approved' | 'rejected'
   reviewer: string
   reason: string
+}
+
+/** A sheet the agent made for the person to review (decision 0044). */
+export interface ReviewSheet {
+  /** frames: a video's contact sheet; picks: the frames proposed from a track; track: a mask carried through a video; cutouts: each photo as the generator gets it */
+  kind: 'frames' | 'picks' | 'track' | 'cutouts'
+  label: string
+  /** relative to the data folder */
+  path: string
+  /** the video's source id, when one */
+  video?: string | null
+  /** how it was made, when recorded */
+  detail?: string | null
+  /** when the file was last written */
+  made_at: string
 }
 
 export interface RunFile {

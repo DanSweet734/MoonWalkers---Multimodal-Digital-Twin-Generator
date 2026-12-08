@@ -14,6 +14,9 @@ footage of the TM-1; filming instructions in `docs/video-plan.md`, "Filming the 
 then the final report before about 2026-12-17. **The lab's answers are shelved** (no response:
 the iRC program, Settings 78 and 30, the jogs). PR #46 merged on Daniel's word (2026-12-07),
 after checking Ava's PR #47 on main (no effect on ours; her lint and undeclared imports are hers).
+**Fix 1 is built** (decision 0044, proposed): the job's page shows "For your review" (each
+video's frame sheet, picks and tracks, then the cut-out sheet, from `JobDetail.review`) and
+greys what each photo's cut-out leaves out; tried on v10's run. Next: fix 3, then fix 2.
 **`haas/tm1@v10`, the agent's first build from video, is done and rejected** (branch
 `feat/tm1-v10-agent-video-build`; run `2026-12-02_run-001`, transcript `015f102b`; the higher
 circle `20261119_133841.mp4`): 45.5 min to `submit_twin`, 101 MCP calls to 25 tools, no held-back
