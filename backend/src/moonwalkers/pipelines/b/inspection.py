@@ -12,6 +12,8 @@ spindle's axis is:
   they find it, instead of the tip slabs (decision 0012, "Known limitation", fixed).
 - **The base footprint's long axis** shows how far an upright mesh is turned from the axes, for
   photos that put the machine's front between two of them (``yaw_deg``, decision 0022).
+- **The plan's smallest rectangle** gives the same turn from the whole outline seen from above,
+  where the base has no long axis (a foot under the body; the video plan's tool gap 5).
 
 The radial profile is then measured about the axis in use. ``preview_parts`` applies a draft spec
 without recording anything, so the split and the scale can be checked before a build.
@@ -32,8 +34,10 @@ from moonwalkers.contracts.pipeline_result import Issue
 
 from .assemble import AssembledParts, AxisName, GeometrySpec, Vec3, assemble
 from .mesh_tools import (
+    BASE_BAND,
     CircleFit,
     MeshFaults,
+    PlanTurn,
     ProfileSlice,
     TipSlab,
     fit_circles,
@@ -41,6 +45,7 @@ from .mesh_tools import (
     load_mesh,
     mesh_faults,
     orientation_matrix,
+    plan_turn,
     radial_profile,
     render_views,
     scan_positions,
@@ -79,6 +84,9 @@ CIRCLE_SPREAD = 0.05  # round circle fits apart by more than 5% of their radius 
 # profile shows the round part's rim and what lies just outside it (the TH240's platter, 0.58
 # model units, is wider than a quarter of that mesh, 0.50).
 FIT_WINDOW = 1.05
+# A plan turn within 2 deg leaves the mesh square [INFERENCE]: the stored meshes' chosen turns
+# and their smallest plan rectangles differed by 0-4.6 deg, v4's by 9.3.
+PLAN_SQUARE_DEG = 2.0
 
 AxisSource = Literal["tip_slabs", "circle_fits"]
 
@@ -100,6 +108,7 @@ class Inspection:
     warnings: list[str] = field(default_factory=list)
     yaw_deg: float = 0.0  # the turn applied after up and front
     footprint_deg: float | None = None  # the base footprint's long axis, after that turn
+    plan: PlanTurn | None = None  # the further turn that gives the plan its smallest rectangle
 
 
 @dataclass(frozen=True)
@@ -188,6 +197,8 @@ def inspect_mesh(
     scan = fit_circles(mesh, scan_positions(mesh))
     fits = fit_circles(mesh, list(circle_x)) if circle_x else []
     warnings = tip_warnings(tip, bounds)
+    footprint, plan = footprint_angle(mesh), plan_turn(mesh)
+    warnings += turn_warnings(footprint, plan)
     axis: tuple[float, float] = tip[len(tip) // 2].axis_yz
     source: AxisSource = "tip_slabs"
     default_window = WINDOW_FRACTION * float(mesh.extents.max())
@@ -217,8 +228,30 @@ def inspect_mesh(
         fits,
         warnings,
         yaw_deg,
-        footprint_angle(mesh),
+        footprint,
+        plan,
     )
+
+
+def turn_warnings(footprint: float | None, plan: PlanTurn | None) -> list[str]:
+    """What to do when the base footprint cannot tell the turn (the video plan, tool gap 5)."""
+    if footprint is not None or plan is None:
+        return []
+    start = (
+        f"The base footprint has no long axis (the lowest {BASE_BAND:.0%} of the height is "
+        "round, square or only a foot under the body), so footprint_deg is None. "
+    )
+    if abs(plan.deg) <= PLAN_SQUARE_DEG:
+        return [
+            start + f"The plan's smallest rectangle is {plan.deg:+.1f} deg further: the mesh is "
+            "square at this turn (check the views for which side is the front)."
+        ]
+    return [
+        start + f"The plan's smallest rectangle is {plan.deg:+.1f} deg further from +x towards +y "
+        f"({plan.area_smallest:.3f} against {plan.area_now:.3f} now): inspect again with "
+        "yaw_deg turned by it (plan_deg), and check the views, since it cannot tell the front "
+        "from a side."
+    ]
 
 
 def tip_warnings(tip: Sequence[TipSlab], bounds: tuple[Vec3, Vec3]) -> list[str]:
@@ -436,11 +469,20 @@ def format_inspection(inspection: Inspection) -> str:
     if inspection.axis_yz is None:
         return "\n".join(lines)
     footprint = (
-        "no long axis (round or square)"
+        "no long axis (round, square or a foot)"
         if inspection.footprint_deg is None
         else f"{inspection.footprint_deg:+.1f} deg from +x towards +y (up to a multiple of 90)"
     )
+    plan = (
+        "too round or square to tell"
+        if inspection.plan is None
+        else (
+            f"smallest {inspection.plan.deg:+.1f} deg further ({inspection.plan.area_smallest:.3f} "
+            f"against {inspection.plan.area_now:.3f} now)"
+        )
+    )
     lines.append(f"turned by yaw_deg {inspection.yaw_deg:+.1f}; base footprint: {footprint}")
+    lines.append(f"plan rectangle: {plan}")
     lines += [f"warning: {w}" for w in inspection.warnings]
     lines.append(f"tip slabs behind the front-most point (x = {hi[0]:+.4f}):")
     for s in inspection.tip:

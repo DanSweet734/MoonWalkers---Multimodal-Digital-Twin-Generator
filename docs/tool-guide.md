@@ -121,7 +121,7 @@ job. Read-only tools change nothing.
 | 16 | `add_issue` | Record a doubt, assumption or disagreement for the reviewer | Run, severity, message, what it concerns | The notes so far |
 | 17 | `correct_issue` | Correct or withdraw one of its issues before the build, when it turned out wrong or went stale (the lab's plan, tool gap 2) | Run, the issue's number, what changes, or withdraw | The notes so far, with the issues numbered |
 | 18 | `generate_geometry` | Turn the photos into a mesh (about a minute on the GPU), or reuse this run's | Run | The mesh, six PNG views, the expected turn |
-| 19 | `inspect_geometry` | Orient and measure the mesh | Run, up and front axes, turn | Sizes, a spindle's axis, warnings, PNG views |
+| 19 | `inspect_geometry` | Orient and measure the mesh | Run, up and front axes, turn | Sizes, a spindle's axis, the base footprint's and the plan's turns, warnings, PNG views |
 | 20 | `fit_circles` (read-only) | Find a round part's axis (a column, a quill, a hub, an arm's link at an angle) | Run, axis or direction, slice positions, optionally a box to keep (`within`) | Circle centres and radii, and how round each is |
 | 21 | `add_joint` | One moving part: define the spindle joint | Run, axis, radius, start, method | The spec's status |
 | 22 | `set_scale` | One moving part: scale from the cited centre height | Run, base plane | The spec's status |
@@ -130,7 +130,7 @@ job. Read-only tools change nothing.
 | 25 | `set_spec_part` | Add or replace a part: cut, removed or a labelled stand-in | Run, part | The spec's status |
 | 26 | `set_spec_joint` | Add or replace a joint, with its behaviour (driven, spring return, locked, free, follows) | Run, joint | The spec's status |
 | 27 | `remove_spec_entry` | Take a part or joint out of the spec | Run, which, id | The spec's status |
-| 28 | `set_scale_length` | Scale by any cited length | Run, fact, measured length, how | The spec's status |
+| 28 | `set_scale_length` | Scale by any cited length | Run, fact, measured length or the span it covers, how | The spec's status, and what the length measures on the mesh |
 | 29 | `set_size_checks` | Compare more cited lengths with the model | Run, checks | The spec's status |
 | 30 | `preview_twin` | Try the spec without storing anything | Run | Parts, sizes, holes, PNG views to look at, and each part NVIDIA's validator would warn about (zero-area faces, non-manifold points); among the issues, decision 0041's spec warnings (a slab under the twin, shards in a stand-in's way, no size checks), and an error for each patch that finds no hole, which the preview leaves out (the dry run and the build refuse it) |
 | 31 | `dry_run_twin` | Try the build without storing anything (the lab's plan, tool gap 7) | Run | The build's message, and our and NVIDIA's validators' findings on every file, from a scratch copy of the data folder; the spec warnings (`spec_warnings`), which do not change `clean` |

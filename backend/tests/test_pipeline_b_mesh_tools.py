@@ -18,6 +18,7 @@ from moonwalkers.pipelines.b.mesh_tools import (
     footprint_angle,
     load_mesh,
     orientation_matrix,
+    plan_turn,
     radial_profile,
     read_png,
     render_views,
@@ -77,6 +78,35 @@ def test_footprint_angle_gives_the_base_long_axis(indexer) -> None:
 
 def test_a_square_footprint_has_no_long_axis() -> None:
     assert footprint_angle(trimesh.creation.box(extents=(2.0, 2.0, 1.0))) is None
+
+
+def body_on_a_foot(turn_deg: float) -> trimesh.Trimesh:
+    """A long body (3 by 1, 2 high) on a round foot, turned about +z: its lowest band is the
+    foot, so the base footprint has no long axis (the video plan's tool gap 5)."""
+    body = trimesh.creation.box(extents=(3.0, 1.0, 2.0))
+    body.apply_translation((0.0, 0.0, 1.3))
+    foot = trimesh.creation.cylinder(radius=0.3, height=0.3)
+    foot.apply_translation((0.0, 0.0, 0.15))
+    mesh = trimesh.util.concatenate([body, foot])
+    mesh.apply_transform(trimesh.transformations.rotation_matrix(math.radians(turn_deg), (0, 0, 1)))
+    return mesh
+
+
+@pytest.mark.parametrize("turn", [0.0, 33.0, -20.0])
+def test_the_plan_finds_the_turn_where_the_footprint_cannot(turn) -> None:
+    mesh = body_on_a_foot(turn)
+    assert footprint_angle(mesh) is None  # the foot is round
+    plan = plan_turn(mesh)
+    assert plan is not None
+    assert plan.deg == pytest.approx(turn, abs=0.5)  # yaw_deg by it squares the body
+    assert plan.area_smallest == pytest.approx(3.0, rel=0.01)
+    assert plan.area_now >= plan.area_smallest
+    squared = transformed(mesh, orientation_matrix("+z", "+x", plan.deg))
+    assert plan_turn(squared).deg == pytest.approx(0.0, abs=0.5)
+
+
+def test_a_square_plan_tells_no_turn() -> None:
+    assert plan_turn(trimesh.creation.cylinder(radius=1.0, height=1.0, sections=64)) is None
 
 
 def test_orientation_needs_perpendicular_axes() -> None:

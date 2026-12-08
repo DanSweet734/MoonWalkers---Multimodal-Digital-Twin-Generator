@@ -113,7 +113,26 @@ class SpecJoint(_Model):
 class ScaleReference(_Model):
     fact: str  # a cited length in the reference facts, in m
     measured_model_units: PositiveFloat | None = None  # None: the mesh's extent (EXTENT_FACTS)
+    # An overall extent's two ends along its axis (x, y or z), model units after orienting: what
+    # the cited length spans, such as the floor to the top, leaving out a foot or a strand that
+    # reaches past it (the video plan, tool gap 10). None: the mesh's whole extent.
+    span: tuple[float, float] | None = None
     how: str
+
+    @model_validator(mode="after")
+    def _check(self) -> ScaleReference:
+        if self.span is None:
+            return self
+        if self.fact not in EXTENT_FACTS:
+            raise ValueError(
+                f"a span measures only {sorted(EXTENT_FACTS)}; give measured_model_units for "
+                f"'{self.fact}'"
+            )
+        if self.measured_model_units is not None:
+            raise ValueError("give a span or measured_model_units, not both")
+        if self.span[1] <= self.span[0]:
+            raise ValueError("a span's second end must be above its first")
+        return self
 
 
 class SizeCheck(_Model):
@@ -245,12 +264,64 @@ def oriented_mesh(raw_mesh: Path, spec: PartsSpec) -> trimesh.Trimesh:
 def measured_scale_length(mesh: trimesh.Trimesh, spec: PartsSpec) -> float:
     if spec.scale.measured_model_units is not None:
         return spec.scale.measured_model_units
+    if spec.scale.span is not None:
+        return spec.scale.span[1] - spec.scale.span[0]
     if spec.scale.fact not in EXTENT_FACTS:
         raise ValueError(
             f"the scale fact '{spec.scale.fact}' is not an overall extent, so the spec must give "
             "measured_model_units"
         )
     return float(mesh.extents[EXTENT_FACTS[spec.scale.fact]])
+
+
+AXIS_NAMES = "xyz"
+
+
+def scale_note(mesh: trimesh.Trimesh, scale: ScaleReference, base_z: float | None) -> str:
+    """What the scale's length measures on the oriented mesh, and what an overall extent leaves
+    in that the cited length may not span: a foot or slab under the twin's floor, a strand past
+    its top (the video plan, tool gap 10)."""
+    if scale.fact not in EXTENT_FACTS:
+        return (
+            f"{scale.fact}: {scale.measured_model_units} model units, as given (measured by you)."
+        )
+    axis = EXTENT_FACTS[scale.fact]
+    name = AXIS_NAMES[axis]
+    low, high = float(mesh.bounds[0][axis]), float(mesh.bounds[1][axis])
+    whole = f"the mesh reaches {name} {low:+.3f} to {high:+.3f} ({high - low:.3f})"
+    if scale.span is not None:
+        a, b = scale.span
+        out = [
+            f"{a - low:.3f} below" if a > low else "",
+            f"{high - b:.3f} above" if b < high else "",
+        ]
+        left = " and ".join(o for o in out if o)
+        note = (
+            f"{scale.fact}: the span you gave, {name} {a:+.3f} to {b:+.3f}: {b - a:.3f} model "
+            f"units; {whole}, so {left or 'nothing'} is left out of the cited length."
+        )
+    elif scale.measured_model_units is not None:
+        note = f"{scale.fact}: {scale.measured_model_units} model units, as given; {whole}."
+    else:
+        note = (
+            f"{scale.fact}: the mesh's whole extent along {name}, {low:+.3f} to {high:+.3f}: "
+            f"{high - low:.3f} model units."
+        )
+    if axis == 2 and base_z is not None and base_z > low:
+        start = scale.span[0] if scale.span is not None else low
+        if start < base_z:
+            note += (
+                f" The twin's floor (base_z {base_z:+.3f}) is {base_z - low:.3f} above the "
+                "mesh's lowest point, and the height counts what is below it: if the cited "
+                f"height is from the floor, give span [{base_z:+.3f}, {high:+.3f}] (or its top)."
+            )
+    elif axis == 2 and base_z is None and scale.span is None:
+        note += (
+            " base_z is unset, so the twin's floor is the mesh's lowest point: if a foot, slab "
+            "or strand reaches below the floor the photos show, set base_z there (set_spec_frame) "
+            "and give span from it to the top."
+        )
+    return note
 
 
 def loose_label(part_id: str) -> str:

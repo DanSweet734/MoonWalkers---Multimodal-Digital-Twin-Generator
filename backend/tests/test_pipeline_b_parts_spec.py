@@ -28,11 +28,14 @@ from moonwalkers.pipelines.b.mesh_tools import load_mesh
 from moonwalkers.pipelines.b.part_spike import SYNTHETIC_CUTS
 from moonwalkers.pipelines.b.parts_spec import (
     PartsSpec,
+    ScaleReference,
     assemble_parts,
     boundary_loops,
+    measured_scale_length,
     open_loops,
     oriented_mesh,
     patch_hole,
+    scale_note,
     simple_loops,
 )
 from moonwalkers.pipelines.b.pipeline import (
@@ -201,6 +204,9 @@ def test_a_spec_with_parts_is_read_as_several_parts(tmp_path: Path, write_spec) 
             lambda s: s["parts"][-1].update(patches=[{"near": [0, 0, 0], "note": "t"}]),
             "only a cut part",
         ),
+        (lambda s: s["scale"].update(fact="column_diameter", span=[0, 1]), "a span measures"),
+        (lambda s: s["scale"].update(span=[1, 0]), "second end must be above"),
+        (lambda s: s["scale"].update(span=[0, 1], measured_model_units=1), "not both"),
     ],
 )
 def test_a_spec_that_cannot_be_built_is_refused(change, message: str) -> None:
@@ -231,6 +237,44 @@ def test_assembly_cuts_places_stand_ins_and_scales(tmp_path: Path) -> None:
     assert teeth.bounds[0][0] == pytest.approx(2 * dp.COLUMN_X - 0.005, abs=1e-6)
     origins = {j.joint_id: j.origin_m for j in model.joints}
     assert origins["quill_travel"] == pytest.approx((0.0, 0.0, 2 * dp.HEAD_BOTTOM))
+
+
+# ------------------------------------------------------------------------------- the scale
+def test_a_span_measures_what_the_cited_height_spans_not_a_foot_under_it(tmp_path: Path) -> None:
+    """The video plan's tool gap 10: v10's height was measured from a foot under the floor."""
+    mesh_path = tmp_path / "mesh.glb"
+    drill_press("separate").mesh.export(mesh_path)
+    spec = PartsSpec.model_validate(drill_press_spec(up="+z", front="+x"))
+    mesh = oriented_mesh(mesh_path, spec)
+    low, high = float(mesh.bounds[0][2]), float(mesh.bounds[1][2])
+    floor = low + 0.1 * (high - low)  # say the bottom tenth is a foot under the floor
+
+    whole = scale_note(mesh, spec.scale, None)
+    assert f"{low:+.3f} to {high:+.3f}" in whole and "base_z is unset" in whole
+    on_floor = scale_note(mesh, spec.scale, floor)
+    assert "the height counts what is below it" in on_floor
+    assert f"span [{floor:+.3f}, {high:+.3f}]" in on_floor
+
+    spanned = spec.model_copy(
+        update={"scale": ScaleReference(fact="overall_height", span=(floor, high), how="floor up")}
+    )
+    assert measured_scale_length(mesh, spanned) == pytest.approx(high - floor)
+    note = scale_note(mesh, spanned.scale, floor)
+    assert f"{floor - low:.3f} below" in note and "counts" not in note
+    model = assemble_parts(mesh_path, spanned, dp.OVERALL_HEIGHT, tmp_path / "out")
+    assert model.scale_factor == pytest.approx(dp.OVERALL_HEIGHT / (high - floor))
+    assert model.scale_measured_model_units == pytest.approx(high - floor)
+
+
+def test_a_given_length_is_noted_as_given() -> None:
+    mesh = trimesh.creation.box(extents=(1.0, 2.0, 3.0))
+    given = ScaleReference(fact="column_diameter", measured_model_units=0.2, how="by eye")
+    assert (
+        scale_note(mesh, given, None)
+        == "column_diameter: 0.2 model units, as given (measured by you)."
+    )
+    width = ScaleReference(fact="overall_width", measured_model_units=1.9, how="guards")
+    assert "the mesh reaches y -1.000 to +1.000" in scale_note(mesh, width, None)
 
 
 # ---------------------------------------------------------------------------------- patches

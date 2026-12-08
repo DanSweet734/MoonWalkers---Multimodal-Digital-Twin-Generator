@@ -90,7 +90,7 @@ two weeks: https://claude.ai/artifact/TPQkoEC8sBVrwEX4RcRnME.
 | 30 Nov | `v9` | v8 with the carousel's shield kept; approved | - | #45 |
 | 2 Dec | The agent's build from video | `v10`, rejected for its mesh; eleven tool gaps | - | #46 |
 | 7-8 Dec | Three fixes (the advisors, 2026-12-03) | Frames, picks and cut-outs shown in the dashboard for review; the agent always shows its cut-outs; a warning for a large patch | 0044, 0045 | this branch |
-| 8 Dec | Before the third run (Daniel's word) | The Isaac Sim scripts no longer unhook each other; a stale patch no longer stops the preview; box tracks checked before picking | - | this branch |
+| 8 Dec | Before the third run (Daniel's word) | The Isaac Sim scripts no longer unhook each other; a stale patch no longer stops the preview; box tracks checked before picking; the plan's turn where the base has none; the scale's span | - | this branch |
 
 **Drawing a cut-out** (decision 0041). Before a mesh is generated, the machine is cut out of each
 photo. In the lab's busy photos the automatic tools keep signs and stools and lose shiny guards.
@@ -134,6 +134,12 @@ drawn and two tracked cut-outs that matched v3's photos at mean IoU 0.763-0.775,
   reported and its hole listed (v10's tool gap 7).
 - The procedure has the agent open a box-only track's sheet before picking frames from it, and
   track again from a finished cut-out where it lost the machine (v10's tool gap 6).
+- `inspect_geometry` gives the turn that makes the mesh's outline seen from above smallest,
+  where the base footprint has no long axis (v10's tool gap 5): on v10's mesh 31.5°, where the
+  agent's own script found 30-36° and it chose 33° (decision 0022, update).
+- `set_scale_length` takes the span a cited overall length covers, such as the floor to the
+  top, and says what it measured and what the mesh reaches beyond it (v10's tool gap 10: its
+  109 in was measured from a foot under the base; decision 0024, update).
 
 ## 4. The TM-1 from video: results
 The TM-1 is the machine of this plan: the lab's, photographed on 2026-11-05 and filmed on
@@ -212,7 +218,7 @@ from a dashboard job holding the clip. Measured, beside v9 and v10:
   igus Robot Control programs (the arm), the LinkerBot SDK's commands (the hand), and Haas G and M
   codes with a trunnion's A and B (the mills), each planned on the twin and run in Isaac Sim,
   with `control compare` measuring a recording against the plan.
-- **Tests:** 988 backend tests in the quick suite, 8 more marked slow or GPU (2026-12-08), and 41
+- **Tests:** 998 backend tests in the quick suite, 8 more marked slow or GPU (2026-12-08), and 41
   dashboard tests.
 - **How it works,** for the stakeholders: [docs/how-a-twin-is-built.md](how-a-twin-is-built.md)
   (diagrams) and the tool guide.
@@ -290,12 +296,12 @@ video plan's TM-1 versions, each twin's `RUN.md` lists every warning.
 | 2. The cut-outs shown only after failed tries | closed (decision 0044) |
 | 3. A large, uneven patch passes unreported | closed (decision 0045) |
 | 4. `inspect_geometry`'s views are speckle on a 40000-face mesh | open |
-| 5. The footprint's angle is empty when the lowest band is a foot | open (planned before the third run if time allows) |
+| 5. The footprint's angle is empty when the lowest band is a foot | closed (decision 0022, update) |
 | 6. A track from a box alone lost the machine | closed (the procedure) |
 | 7. A stale patch stops `preview_twin` | closed (2026-12-08) |
 | 8. No tool renders a document's page | open |
 | 9. Stand-in solids repeat only in a line | open |
-| 10. `set_scale_length` cannot leave out a foot | open (planned before the third run if time allows) |
+| 10. `set_scale_length` cannot leave out a foot | closed (decision 0024, update) |
 | 11. No image library in the backend for contact sheets | open (an install, not asked) |
 
 Earlier gaps still open: the photo overlays' cameras are orthographic (the lab report's 8.3, gap

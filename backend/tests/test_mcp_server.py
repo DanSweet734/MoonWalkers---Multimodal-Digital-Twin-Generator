@@ -624,6 +624,8 @@ async def test_several_photos_with_their_views_through_the_tools(setup, photo_ru
         inspected = await ok(client, "inspect_geometry", run=run, up="+y", front="+z", yaw_deg=0.0)
         assert inspected["yaw_deg"] == 0.0
         assert abs(abs(inspected["footprint_deg"]) - 90.0) < 1.0  # the indexer is square
+        assert abs(inspected["plan_deg"]) < 1.0  # its outline too (the video plan, tool gap 5)
+        assert inspected["plan_area_smallest"] <= inspected["plan_area_now"]
         jobs = await ok(client, "list_jobs")
         assert jobs["jobs"][0]["photos"] == 2
         await ok(
@@ -913,6 +915,22 @@ async def test_a_spec_of_several_parts_is_set_piece_by_piece(drill_press_server,
         assert "add_fact" in await fails(
             client, "set_scale_length", run=run, fact="nothing", how="?", measured_model_units=1
         )
+        # What the cited height spans (the video plan, tool gap 10): the whole extent, then a span.
+        status = await ok(
+            client, "set_scale_length", run=run, fact="overall_height", how="the height"
+        )
+        assert "whole extent along z" in status["scale_measured"]
+        assert "base_z is unset" in status["scale_measured"]
+        status = await ok(
+            client, "set_scale_length", run=run, fact="overall_height", how="above a foot",
+            span=[0.05, dp.OVERALL_HEIGHT],
+        )  # fmt: skip
+        assert "the span you gave, z +0.050" in status["scale_measured"]
+        assert "below" in status["scale_measured"] and status["complete"]
+        assert "a span measures only" in await fails(
+            client, "set_scale_length", run=run, fact="column_diameter", how="?", span=[0, 1]
+        )
+        await ok(client, "set_scale_length", run=run, fact="overall_height", how="the height")
         assert "single spindle" in await fails(
             client,
             "add_joint",

@@ -1189,14 +1189,14 @@ checking chat's):
    how far it is from flat.
 4. **`inspect_geometry`'s views render as speckle** on a 40000-face mesh (agent's gap 1).
 5. **`footprint_deg` is null** when the lowest band is a foot under the body, and no tool scans
-   yaw by plan area (agent's gap 2).
+   yaw by plan area (agent's gap 2). Closed 2026-12-08 ("Before the third run", item 5).
 6. **A track from a SAM box alone lost the machine** on the portrait clip; from a finished mask it
    held (agent's gap 3).
 7. **`preview_twin` stops when one patch no longer finds its hole** (agent's gap 4).
 8. **No tool renders a document's page** (agent's gap 5).
 9. **Stand-in solids repeat only in a line** (agent's gap 6; ten pockets typed by hand).
 10. **`set_scale_length` cannot leave out a foot or say what the cited height spans** (agent's
-    gap 7).
+    gap 7). Closed 2026-12-08 ("Before the third run", item 6).
 11. **No image library in the backend environment** for its own contact sheets (agent's gap 8).
 
 ### The advisors' answers (meeting of 2026-12-03)
@@ -1310,6 +1310,19 @@ report, and tool gaps 5 and 10 if time allows.
 4. **The final report's draft** ([docs/final-report.md](final-report.md), 2026-12-08): the
    whole semester (every twin, the agent's builds, the scorecard, the limits and the gaps left),
    with the video plan in detail; its section 6 waits for the third run.
+5. **Tool gap 5: the turn where the base has no long axis.** `inspect_geometry` now also gives
+   `plan_deg`, the further turn that makes the mesh's outline seen from above smallest
+   (`mesh_tools.plan_turn`), and a warning names it when `footprint_deg` is None.
+   [Decision 0022](decisions/0022-several-photos-per-run.md), update, for Daniel's review.
+   - **Tried on every stored mesh** (`data/scratch/2026-12-08_plan-turn/`): on v10's, 31.5° (the
+     agent's script found 30-36° and it chose 33°); elsewhere within 0-4.6° of the chosen turn,
+     but 9.3° on v4. The footprint stays first where it has a long axis.
+6. **Tool gap 10: what the cited height spans.** `set_scale_length` takes `span`, the two ends
+   an overall length covers along its axis (from `base_z` to the top, say), and its answer's
+   `scale_measured` says what was measured and what the mesh reaches beyond it. Specs without a
+   span measure as before. [Decision 0024](decisions/0024-drill-press-facts-and-scale.md),
+   update, for Daniel's review.
+7. **Restart the MCP server (`/mcp`)** before the third run: both change the tools' answers.
 
 ### Filming the TM-1 again (for the third agent run)
 What the last clips taught, and so what to film [INFERENCE unless cited]:

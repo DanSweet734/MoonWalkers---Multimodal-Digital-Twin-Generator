@@ -93,9 +93,11 @@ from moonwalkers.pipelines.b.parts_spec import (
     EXTENT_FACTS,
     HoldDrive,
     PartsSpec,
+    ScaleReference,
     SizeCheck,
     SpecJoint,
     SpecPart,
+    scale_note,
 )
 from moonwalkers.pipelines.b.photos import PhotoPlan, check_photos
 from moonwalkers.pipelines.b.pipeline import (
@@ -1122,7 +1124,9 @@ def create_server(
         - yaw_deg: where the machine's front points after orienting, from +x towards +y; the
           mesh is turned back by it. Corner photos put it near +45 (generate_geometry's
           expected_turn_deg). footprint_deg, the base footprint's long axis, is near 0 or 90
-          once the mesh is square; check the views too, since it cannot tell front from back.
+          once the mesh is square; plan_deg, the further turn that gives the outline seen from
+          above its smallest rectangle, is near 0. Where footprint_deg is None (a foot under
+          the body), turn by plan_deg. Check the views too: neither tells front from back.
         - tip_slabs: the axis (y, z) from thin slabs behind the mesh's front-most point. Right
           only if the spindle is the front-most part (a nose, as on the HA5C).
         - circle_scan: a circle fitted to the surface in slices over the front of the mesh;
@@ -1176,6 +1180,9 @@ def create_server(
                 ],
                 yaw_deg=result.yaw_deg,
                 footprint_deg=result.footprint_deg,
+                plan_deg=result.plan.deg if result.plan else None,
+                plan_area_now=result.plan.area_now if result.plan else None,
+                plan_area_smallest=result.plan.area_smallest if result.plan else None,
             )
 
     @server.tool(annotations=READ_ONLY)
@@ -1506,23 +1513,52 @@ def create_server(
 
     @server.tool(annotations=LOCAL_WRITE)
     def set_scale_length(
-        run: str, fact: str, how: str, measured_model_units: float | None = None
+        run: str,
+        fact: str,
+        how: str,
+        measured_model_units: float | None = None,
+        span: tuple[float, float] | None = None,
     ) -> SpecStatus:
         """Scale a several-part spec by any cited length (decision 0024): `fact` is a recorded
         fact in m (add_fact), and measured_model_units the same length measured on the oriented
         mesh, with `how` it was measured. For overall_depth, overall_width or overall_height,
-        leave measured_model_units out: the pipeline measures the mesh's extent. Prefer the
+        leave measured_model_units out: the pipeline measures the mesh's whole extent along x,
+        y or z, or give `span`, the two ends the cited length spans along that axis (model
+        units, oriented): from the floor (base_z) to the top, say, leaving out a foot under the
+        floor or a strand past the top. Say in `how` what the cited length spans. The answer's
+        scale_measured says what was measured and what the mesh reaches beyond it. Prefer the
         largest cited length whose two ends both show in the photos."""
         with guarded():
             run_dir = ws.run_dir(run)
             cited_metres(run_dir, fact)
-            if measured_model_units is None and fact not in EXTENT_FACTS:
+            if measured_model_units is None and span is None and fact not in EXTENT_FACTS:
                 raise ToolError(
                     f"give measured_model_units: the pipeline measures only {sorted(EXTENT_FACTS)}"
                 )
-            scale = {"fact": fact, "measured_model_units": measured_model_units, "how": how}
-            ws.set_parts_piece(run_dir, "scale_length", scale)
-            return spec_status(run, run_dir)
+            try:
+                scale = ScaleReference(
+                    fact=fact, measured_model_units=measured_model_units, span=span, how=how
+                )
+            except ValidationError as error:
+                raise ToolError("; ".join(e["msg"] for e in error.errors())) from None
+            ws.set_parts_piece(run_dir, "scale_length", scale.model_dump(mode="json"))
+            status = spec_status(run, run_dir)
+            return status.model_copy(update={"scale_measured": measured_note(run_dir, scale)})
+
+    def measured_note(run_dir: Path, scale: ScaleReference) -> str:
+        """What the scale measures on the oriented mesh, once the frame is set (tool gap 10)."""
+        frame = ws.parts_pieces(run_dir).get("frame")
+        if frame is None:
+            return "Set the frame (set_spec_frame) to see what this length measures on the mesh."
+        try:
+            mesh = generated_mesh(run_dir)
+        except FileNotFoundError:
+            return "No generated mesh yet: generate_geometry first."
+        oriented = transformed(
+            load_mesh(mesh),
+            orientation_matrix(frame["up"], frame["front"], frame.get("yaw_deg", 0.0)),
+        )
+        return scale_note(oriented, scale, frame.get("base_z"))
 
     @server.tool(annotations=LOCAL_WRITE)
     def set_size_checks(run: str, checks: list[SizeCheck]) -> SpecStatus:

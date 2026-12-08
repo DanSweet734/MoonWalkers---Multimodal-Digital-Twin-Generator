@@ -312,12 +312,16 @@ the job is done. Otherwise the job waits for you:
    the machine's front points about +45° from +x, towards +y (measured: +48.5° on the T33901).
    A single photo from a corner can also come out turned. Measure the turn:
    - call `inspect_geometry(run, up, front)` and read `footprint_deg`, the base footprint's long
-     axis, and the top view;
-   - choose `yaw_deg`, where the machine's front points, from that angle (up to a multiple of 90°)
-     and from `expected_turn_deg`;
+     axis, `plan_deg`, the further turn that gives the outline seen from above its smallest
+     rectangle, and the top view;
+   - choose `yaw_deg`, where the machine's front points, from those angles (up to a multiple of
+     90°) and from `expected_turn_deg`. Where `footprint_deg` is None (the lowest band is a foot
+     under the body, as on `haas/tm1@v10`; a warning says so), use `plan_deg`: it found v10's
+     turn within 1.5° of the agent's own scan. On the stored meshes the two agreed within 5°,
+     but 9° on v4, so check the top view;
    - call `inspect_geometry` again with `yaw_deg`. Once square, `footprint_deg` is near 0 or 90,
-     and the front view shows the machine's front. Pass the same `yaw_deg` to `add_joint`, and say
-     in its `method` how you measured it.
+     `plan_deg` near 0, and the front view shows the machine's front. Pass the same `yaw_deg` to
+     `add_joint`, and say in its `method` how you measured it.
 4. **`inspect_geometry(run, up, front, yaw_deg)`.** Open its views, then check:
    - **`warnings` first.** They say when the tip slabs measured something other than the spindle.
    - **`tip_slabs`:** centres that agree across depths mean the tip is a round nose; that gives the
@@ -406,7 +410,13 @@ decision 0027 and its updates) is a worked example.
    T33901's v1 handles hung 47 mm off theirs, and through the link they sagged the quill by
    20 mm.
 7. **`set_scale_length`:** the largest cited length whose two ends both show (decision 0024: the
-   overall height). **`set_size_checks`:** every other cited length you can measure, with how.
+   overall height). Read its answer's `scale_measured`: what the length measures on the mesh and
+   what the mesh reaches beyond it. An overall extent is the mesh's whole extent unless you give
+   `span`, the two ends the cited length spans along its axis: a height from the floor
+   (`base_z`) to the top leaves out a foot or slab under the floor and a strand past the top
+   (v10 measured its 109 in from a foot under the base). Say in `how` what the cited length
+   spans, as the manual or drawing gives it. **`set_size_checks`:** every other cited length you
+   can measure, with how.
 8. **`preview_twin(run)`** (and `photos=true` once, about a minute a photo, to draw the parts over
    the fed photos):
    - **open every `part_<id>` view, not only `parts`.** A leftover shows only in its part's view:
@@ -425,7 +435,8 @@ decision 0027 and its updates) is a worked example.
      - `base_z`: the twin's bottom 5% is under 15% as wide as its widest, so it may stand on a
        generated slab or pedestal (v4: 5%). Measure the floor or the machine's own base on the
        mesh and the photos, set `base_z` there, and cut what is below it, a little under the
-       line, into a removed part;
+       line, into a removed part. If the scale is the overall height, measure it from `base_z`
+       too (`set_scale_length`'s `span`);
      - a cut part's id: loose pieces of it lie inside a stand-in that replaces a removed part,
        where it is modelled or anywhere along its sliding joints' travel (v4's shards of the
        table block). Set `loose_pieces: "remove"` on that part or cut them into the removed part.
