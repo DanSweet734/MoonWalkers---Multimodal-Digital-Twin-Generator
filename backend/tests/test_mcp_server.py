@@ -724,6 +724,9 @@ async def test_a_photo_is_corrected_and_its_cutout_previewed_before_generating(
         preview = await ok(client, "preview_cutouts", run=run)
         assert preview["photos"] == ["src-a: auto, 25.0% kept", "src-b: sam, 25.0% kept"]
         assert preview["sheet"].endswith("sheet.png")
+        assert preview["review_page"].endswith(
+            "/#/jobs/" + run.removeprefix("machines/").replace("/runs/", "/")
+        )
         assert set(generator.cut_requests[0].cutouts) == {"src-b"}
 
         # decision 0041: polygons and lines drawn on top of the automatic cut-out

@@ -105,10 +105,16 @@ the job is done. Otherwise the job waits for you:
         and four picks gave the right side, the front-left corner, the left guard close up and
         the back (2026-11-30). Picks are proposals: review them with the person as in step 3.
      3. **Ask the person to review your picks** before adding them (Daniel, 2026-11-30, as for
-        the cut-outs, item 5): name the sheet, and for each view the time, the tile number and
-        what you saw in it; say where no frame holds the whole machine (a narrow aisle). They
-        confirm, give other times, or skip the review, and you go on with your picks. Note
-        their answer in the run's issues if they changed a pick.
+        the cut-outs, item 5). **They cannot see your files:** send them to the job's page in
+        the dashboard, the `review_page` the tools return, section "For your review" (decision
+        0044). It shows the frame sheet, each track and each frame `pick_video_frames`
+        proposed on its own card, numbered as on its sheet. So propose frames with
+        `pick_video_frames`, even when you then replace a pick, and name each by its number
+        (#n), its time, the view you read in it and what you saw. Say where no frame holds the
+        whole machine (a narrow aisle). They confirm, give other times, or skip the review, and
+        you go on with your picks. Note their answer in the run's issues if they changed a pick.
+        In `haas/tm1@v10`'s build the question named an image in the agent's own folder, and
+        Daniel answered without seeing the frames (2026-12-02).
      4. `add_video_frame(run, video, time_s, view, use)` takes the sharpest frame within 0.25 s
         of `time_s` (a pick's own frame with `sharpest_within_s=0`), files it under `inputs/frames/<clip>/` with its `SOURCES.md` row, and adds
         it as a photo with its view and use (item 4). It answers with the time taken and how
@@ -177,6 +183,14 @@ the job is done. Otherwise the job waits for you:
      tracked mask can keep what stands in front of the machine where no prompted frame showed
      it (the TM-1's caution panel): remove it with an edit, as above.
    - Preview again after each change. Specks are dropped by `min_piece` (default 0.02).
+   - **Always show the person the cut-outs before `generate_geometry`** (decision 0044; the
+     advisors' plan of 2026-12-03), even when they look right to you. After your last
+     `preview_cutouts`, send them to its `review_page`: each photo's card there greys what its
+     cut-out leaves out, and the cut-out sheet is under "For your review". Name each fed photo
+     by its view and say what you kept and left out (a sign, a stool, a guard). They confirm,
+     draw a cut-out themselves ("Edit the cut-out", then tell you, and you preview again), or
+     skip the review. Note a change they made in the run's issues. In `haas/tm1@v10`'s build no
+     cut-out was shown to the person, as the agent judged its third try right (2026-12-02).
    - **Nothing fills in what stands in front of the machine.** Log it as an issue on the twin,
      naming the photo and what is hidden.
 

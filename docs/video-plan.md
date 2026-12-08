@@ -1238,6 +1238,28 @@ Tool gaps 1 and 2 (above): the person was asked to review frames and cut-outs th
 - **Next:** fix 3 (the agent's procedure points the person to "For your review" and always shows
   the cut-outs), then fix 2 (the patch warning).
 
+### Fix 3: the person always sees what they review (2026-12-08)
+Decision 0044, accepted by Daniel on 2026-12-08 ("decision record 0044 looks good"), with its
+update. **His request on the page:** "consider visually showing which of the frames the AI chose
+so the user can make it even easier to choose."
+- **The proposed frames one by one:** `pick_video_frames` writes each pick's own image and a
+  record (`frames/<video>_picks.json`). The job's page shows them as cards numbered as the agent
+  names them, each marked "✓ Taken as a photo: <view>" or "Not taken" (`proposed_frames`,
+  matched by the frame's `pts`).
+- **`review_page`** in the answers of `preview_cutouts`, `preview_video_frames`,
+  `track_video_frames` and `pick_video_frames`: the job's page in the dashboard.
+- **The procedure** (step 2 item 3, step 5) and the MCP server's instructions:
+  - the person cannot see the agent's files;
+  - picks come from `pick_video_frames` and are named by number on the page;
+  - the agent always asks the person to look at the cut-outs there before `generate_geometry`.
+- **Tried** on a scratch copy of v10's run with the clip (`data/scratch/2026-12-08_picks-try/`):
+  four picks in 4.8 s (4.40, 15.05, 20.78, 29.06 s; none holds the whole machine), and pick 3,
+  taken as a photo, marked on its card.
+- **Not built:** a gate on `generate_geometry` until the person confirms in the dashboard; the
+  third agent run tests the procedure first.
+- **Restart the MCP server (`/mcp`)** before the third agent run.
+- **Next:** fix 2, the warning for a large, uneven patch.
+
 ### Filming the TM-1 again (for the third agent run)
 What the last clips taught, and so what to film [INFERENCE unless cited]:
 - Both 2026-11-19 circles are portrait 4K at about 60 fps, and on neither does any frame hold the

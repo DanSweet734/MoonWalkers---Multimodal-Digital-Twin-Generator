@@ -128,14 +128,18 @@ function JobView({
         </Section>
       ) : null}
 
-      {detail.review && detail.review.length > 0 ? (
+      {(detail.review?.length ?? 0) + (detail.proposed_frames?.length ?? 0) > 0 ? (
         <Section title="For your review">
           <p className="hint">
             What the agent made from the videos and photos before generating: when it asks you to
             review its frames or cut-outs, they are here (decision 0044). Each opens full size;
             the newest track is first.
           </p>
-          <ReviewSheets sheets={detail.review} videos={job.videos ?? []} />
+          <ReviewSheets
+            sheets={detail.review ?? []}
+            videos={job.videos ?? []}
+            picks={detail.proposed_frames ?? []}
+          />
         </Section>
       ) : null}
 

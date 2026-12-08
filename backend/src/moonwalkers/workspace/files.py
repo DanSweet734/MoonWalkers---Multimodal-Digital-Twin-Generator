@@ -19,6 +19,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from moonwalkers.contracts.pipeline_result import Source
+from moonwalkers.orchestrator import PhotoView
 from moonwalkers.pipelines.b.build import CHECKS_DIR
 from moonwalkers.pipelines.b.pipeline import (
     CUTOUTS_DIR,
@@ -29,7 +30,8 @@ from moonwalkers.pipelines.b.pipeline import (
 )
 
 from .runs import Workspace
-from .track import TRACK_RECORD, TRACKS_DIR
+from .status import JobPhoto
+from .track import PICKS_SUFFIX, TRACK_RECORD, TRACKS_DIR
 from .video import FRAMES_PREVIEW_DIR
 
 IMAGE_SUFFIXES = frozenset({".png", ".jpg", ".jpeg", ".webp"})
@@ -107,6 +109,16 @@ def run_outputs(ws: Workspace, run_dir: Path) -> list[RunFile]:
 ReviewKind = Literal["frames", "picks", "track", "cutouts"]
 
 
+API_PORT = 8000  # moonwalkers.api's default (``--port``)
+
+
+def job_page(run_dir: Path, port: int = API_PORT) -> str:
+    """The dashboard's page of the job in this run folder, where the person reviews what the
+    agent made (decision 0044)."""
+    run_dir = Path(run_dir)
+    return f"http://127.0.0.1:{port}/#/jobs/{run_dir.parent.parent.name}/{run_dir.name}"
+
+
 class ReviewSheet(BaseModel):
     """A sheet the agent made for the person to review (decision 0044)."""
 
@@ -145,7 +157,14 @@ def run_review(ws: Workspace, run_dir: Path, videos: Sequence[Source]) -> list[R
     for video in videos:
         vid, name = video.source_id, video.uri.rsplit("/", 1)[-1]
         add("frames", frames / f"{vid}.png", f"Frames of {name}", vid, None)
-        add("picks", frames / f"{vid}_picks.png", f"Frames proposed from {name}", vid, None)
+        if not (frames / f"{vid}{PICKS_SUFFIX}.json").is_file():  # else shown one by one
+            add(
+                "picks",
+                frames / f"{vid}{PICKS_SUFFIX}.png",
+                f"Frames proposed from {name}",
+                vid,
+                None,
+            )
         tracks = sorted((run_dir / TRACKS_DIR).glob(f"{vid}_*"), reverse=True)
         for folder in tracks:
             number = folder.name.removeprefix(f"{vid}_")  # <video>_<NNN> (decision 0043)
@@ -176,3 +195,73 @@ def _track_text(folder: Path) -> str | None:
 def _slot(png: Path) -> str:
     """The generator slot in a part preview's ``on_<slot>_photo.png``."""
     return png.stem.removeprefix("on_").removesuffix("_photo")
+
+
+class ProposedFrame(BaseModel):
+    """A frame ``pick_video_frames`` proposed (decisions 0043, 0044), and whether a photo was
+    taken from it."""
+
+    video: str = Field(description="the video's source id")
+    number: int | None = Field(description="its number on the picks sheet; None: no frame")
+    window_s: list[float] = Field(description="the window of time it was picked from")
+    time_s: float | None = None
+    share: float | None = Field(default=None, description="share of the frame the mask covers")
+    border: float | None = Field(
+        default=None,
+        description="share of the frame's border the mask covers: above 0, part "
+        "of the machine runs off the frame",
+    )
+    whole: bool = Field(description="the whole machine is in frame")
+    reason: str = Field(default="", description="why the window gave no frame")
+    image: str | None = Field(default=None, description="the frame, relative to the data folder")
+    made_at: datetime
+    taken_as: str | None = Field(
+        default=None, description="the source id of the photo taken from this frame, if any"
+    )
+    taken_view: PhotoView | None = Field(default=None, description="that photo's view")
+
+
+def run_picks(
+    ws: Workspace, run_dir: Path, videos: Sequence[Source], photos: Sequence[JobPhoto]
+) -> list[ProposedFrame]:
+    """Each video's last proposed frames, in the videos' order, each matched to the photo taken
+    from the same frame (its ``pts``), if one was."""
+    run_dir = Path(run_dir)
+    proposed: list[ProposedFrame] = []
+    for video in videos:
+        path = run_dir / FRAMES_PREVIEW_DIR / f"{video.source_id}{PICKS_SUFFIX}.json"
+        try:
+            record = json.loads(path.read_text(encoding="utf-8"))
+            made_at = datetime.fromisoformat(record["made_at"])
+            rows = list(record["picks"])
+        except (OSError, ValueError, KeyError, TypeError):
+            continue
+        for row in rows:
+            taken = next(
+                (
+                    p
+                    for p in photos
+                    if p.frame is not None
+                    and p.frame.video == video.source_id
+                    and row.get("pts") is not None
+                    and p.frame.pts == row["pts"]
+                ),
+                None,
+            )
+            proposed.append(
+                ProposedFrame(
+                    video=video.source_id,
+                    number=row.get("number"),
+                    window_s=row["window_s"],
+                    time_s=row.get("time_s"),
+                    share=row.get("share"),
+                    border=row.get("border"),
+                    whole=row.get("whole", False),
+                    reason=row.get("reason", ""),
+                    image=row.get("image"),
+                    made_at=made_at,
+                    taken_as=taken.source.source_id if taken else None,
+                    taken_view=taken.view if taken else None,
+                )
+            )
+    return proposed

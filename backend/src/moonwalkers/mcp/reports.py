@@ -106,6 +106,11 @@ class CutoutPreview(BaseModel):
         "dropped"
     )
     seconds: float
+    review_page: str = Field(
+        description="where the person sees this: the dashboard's job page, section 'For your "
+        "review' (port 8000 is the API's default). Name it whenever you ask them to review "
+        "frames or cut-outs (decision 0044)"
+    )
 
 
 class FrameTile(BaseModel):
@@ -126,6 +131,11 @@ class FramesPreview(BaseModel):
     blurred_share: float = Field(description="of every frame in the video, the share blurred")
     tiles: list[FrameTile]
     seconds: float
+    review_page: str = Field(
+        description="where the person sees this: the dashboard's job page, section 'For your "
+        "review' (port 8000 is the API's default). Name it whenever you ask them to review "
+        "frames or cut-outs (decision 0044)"
+    )
     note: str
 
 
@@ -171,6 +181,11 @@ class TrackReport(BaseModel):
     frames_tracked: int
     seconds: float
     masks: list[TrackedMask]
+    review_page: str = Field(
+        description="where the person sees this: the dashboard's job page, section 'For your "
+        "review' (port 8000 is the API's default). Name it whenever you ask them to review "
+        "frames or cut-outs (decision 0044)"
+    )
     note: str
 
 
@@ -199,6 +214,11 @@ class FramePicksReport(BaseModel):
     )
     frames_tracked: int
     picks: list[PickedFrame]
+    review_page: str = Field(
+        description="where the person sees this: the dashboard's job page, section 'For your "
+        "review' (port 8000 is the API's default). Name it whenever you ask them to review "
+        "frames or cut-outs (decision 0044)"
+    )
     note: str
 
 

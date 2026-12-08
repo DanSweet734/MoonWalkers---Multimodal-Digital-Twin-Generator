@@ -357,6 +357,17 @@ figure {
   max-width: 420px;
 }
 
+/* The frames the agent proposes: smaller cards, the taken ones outlined (decision 0044). */
+.gallery.picks {
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  margin-bottom: 1rem;
+}
+
+.gallery.picks li.taken img {
+  outline: 3px solid var(--strong-line);
+  outline-offset: -3px;
+}
+
 /* A photo with what its cut-out leaves out dimmed (decision 0044). */
 .cutout-thumb {
   position: relative;

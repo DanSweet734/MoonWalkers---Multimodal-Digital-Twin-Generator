@@ -13,7 +13,7 @@ from moonwalkers.contracts.pipeline_result import PipelineResult, Source, TwinRe
 from moonwalkers.kb.reviews import Reason, ReviewDecision, Reviewer, ReviewStatus, TwinReview
 from moonwalkers.orchestrator import Cutout
 from moonwalkers.pipelines.b.pipeline import ReferenceFacts
-from moonwalkers.workspace import ReviewSheet, RunFile, RunStatus
+from moonwalkers.workspace import ProposedFrame, ReviewSheet, RunFile, RunStatus
 
 
 class ApiStatus(BaseModel):
@@ -33,6 +33,11 @@ class JobDetail(BaseModel):
         default_factory=list,
         description="the sheets the agent asks the person to review: each video's frames, "
         "proposed frames and tracks, then the cut-outs (decision 0044)",
+    )
+    proposed_frames: list[ProposedFrame] = Field(
+        default_factory=list,
+        description="the frames pick_video_frames last proposed from each video, one by one, "
+        "each with the photo taken from it, if any (decision 0044)",
     )
     agent_prompt: str | None = Field(
         description="what to ask Claude Code to build this job, while it is open"

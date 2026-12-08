@@ -8,7 +8,15 @@ The agent's MCP tools and the API read and write the same files, laid out as dat
 - ``inputs``: photos uploaded through the dashboard, saved with a ``SOURCES.md`` line.
 """
 
-from .files import ReviewSheet, RunFile, run_images, run_outputs, run_review
+from .files import (
+    ProposedFrame,
+    ReviewSheet,
+    RunFile,
+    run_images,
+    run_outputs,
+    run_picks,
+    run_review,
+)
 from .inputs import (
     SavedPhoto,
     UnsupportedPhotoError,
@@ -45,6 +53,7 @@ __all__ = [
     "SPEC_PARTS_FILE",
     "JobPhoto",
     "JobStep",
+    "ProposedFrame",
     "RequestRecord",
     "ReviewSheet",
     "RunFile",
@@ -61,6 +70,7 @@ __all__ = [
     "photo_suffix",
     "run_images",
     "run_outputs",
+    "run_picks",
     "run_review",
     "run_status",
     "save_frame",

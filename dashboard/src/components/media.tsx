@@ -1,6 +1,13 @@
-import type { JobPhoto, ReviewSheet, RunFile, Source } from '../api/types.gen.ts'
+import type { JobPhoto, ProposedFrame, ReviewSheet, RunFile, Source } from '../api/types.gen.ts'
 import { fileUrl, formatTime, frameText } from '../lib/format.ts'
-import { REVIEW_HINTS, reviewGroups, versionedUrl } from '../lib/review.ts'
+import {
+  pickFit,
+  pickTaken,
+  pickTitle,
+  REVIEW_HINTS,
+  reviewGroups,
+  versionedUrl,
+} from '../lib/review.ts'
 import { photoUseText, viewText } from '../lib/views.ts'
 import { cutoutSummary } from '../lib/cutout.ts'
 
@@ -39,13 +46,23 @@ export function Photo({ photo }: { photo: Source }) {
 }
 
 /** The sheets the agent made for the person to review (decision 0044), grouped by video, each
- * with when it was last written; they open full size in a new tab. */
-export function ReviewSheets({ sheets, videos }: { sheets: ReviewSheet[]; videos: Source[] }) {
+ * with when it was last written; they open full size in a new tab. The frames the agent proposes
+ * come first, one by one, each marked when a photo was taken from it. */
+export function ReviewSheets({
+  sheets,
+  videos,
+  picks = [],
+}: {
+  sheets: ReviewSheet[]
+  videos: Source[]
+  picks?: ProposedFrame[]
+}) {
   return (
     <>
-      {reviewGroups(sheets, videos).map((group) => (
+      {reviewGroups(sheets, videos, picks).map((group) => (
         <div key={group.title}>
           <h3>{group.title}</h3>
+          {group.picks.length > 0 ? <ProposedFrames picks={group.picks} /> : null}
           <ul className="gallery review">
             {group.sheets.map((sheet) => {
               const url = versionedUrl(fileUrl(sheet.path), sheet.made_at)
@@ -70,6 +87,46 @@ export function ReviewSheets({ sheets, videos }: { sheets: ReviewSheet[]; videos
           </ul>
         </div>
       ))}
+    </>
+  )
+}
+
+/** The frames the agent proposes from a video, each on its own card (decision 0044). */
+function ProposedFrames({ picks }: { picks: ProposedFrame[] }) {
+  const made = picks[0]?.made_at
+  return (
+    <>
+      <p className="small">
+        <strong>Frames the agent proposes</strong>, numbered as it names them in its question
+        {made ? <span className="muted">, made {formatTime(made)}</span> : null}. A frame
+        marked taken is one of the photos below.
+      </p>
+      <ul className="gallery picks">
+        {picks.map((pick, i) => {
+          const url = pick.image ? versionedUrl(fileUrl(pick.image), pick.made_at) : null
+          return (
+            <li key={`${pick.number ?? 'none'}-${i}`} className={pick.taken_as ? 'taken' : undefined}>
+              <figure>
+                {url ? (
+                  <a href={url} target="_blank" rel="noreferrer">
+                    <img src={url} alt={`Proposed frame ${pickTitle(pick)}`} loading="lazy" />
+                  </a>
+                ) : null}
+                <figcaption>
+                  <strong>{pickTitle(pick)}</strong>
+                  <br />
+                  <span className="small">{pickFit(pick)}</span>
+                  <br />
+                  <span className={pick.taken_as ? 'small' : 'small muted'}>
+                    {pick.taken_as ? '✓ ' : ''}
+                    {pickTaken(pick)}
+                  </span>
+                </figcaption>
+              </figure>
+            </li>
+          )
+        })}
+      </ul>
     </>
   )
 }

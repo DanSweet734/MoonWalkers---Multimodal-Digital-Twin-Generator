@@ -1,6 +1,7 @@
 # 0044 - Showing the person the frames and cut-outs they review
 
-- **Status:** proposed (Claude Code, 2026-12-07), for Daniel's review with the fix's pull request
+- **Status:** accepted by Daniel on 2026-12-08 ("decision record 0044 looks good"), after he
+  opened `haas/tm1@v10`'s job page in the dashboard; update below (fix 3, the same day)
 - **Date:** 2026-12-07
 - **Decided by:** team (Daniel), within the plan the advisors accepted on 2026-12-03
 - **Amends:** decision 0014 (what the dashboard's job page shows), decision 0042 (the person
@@ -59,3 +60,38 @@ Still to come, as updates of this decision:
   the card says so; the editor stays the place to change it.
 - Reversing it means removing `review` from `JobDetail` (an optional field, so old clients
   keep working) and the section from the page.
+
+## Update (2026-12-08): the frames the agent chose, and fix 3
+- **Daniel, on the page (2026-12-08):** "We should consider visually showing which of the frames
+  the AI chose so the user can make it even easier to choose."
+  - `pick_video_frames` now also writes each pick on its own,
+    `frames/<video>_picks/pick_<n>.png`, and a record, `frames/<video>_picks.json`: each pick's
+    number on the sheet, time, frame (`pts`), share, border share and image. A window that gave
+    no frame keeps its reason. An earlier call's single images are removed.
+  - A job's `proposed_frames` (`workspace/files.py`, `run_picks`) lists them, each matched to the
+    photo taken from the same frame (its `pts`), if any.
+  - The page shows them first under their video, one card each, numbered as the agent names
+    them: "#3 · 20.78 s", how much of the machine is in frame, and "✓ Taken as a photo: <view>"
+    (outlined) or "Not taken". The picks sheet is left out once the cards exist.
+- **Fix 3: the person always sees what they review.**
+  - `preview_cutouts`, `preview_video_frames`, `track_video_frames` and `pick_video_frames`
+    return `review_page`: the job's page (`http://127.0.0.1:8000/#/jobs/<machine>/<run>`; 8000 is
+    the API's default port).
+  - The procedure (`docs/agent-procedure.md`, step 2 item 3 and step 5) and the MCP server's
+    instructions tell the agent:
+    - the person cannot see its files;
+    - to propose frames with `pick_video_frames` and name them by number on that page;
+    - to always ask the person to look at the cut-outs there before `generate_geometry`, not
+      only after failed tries.
+- **Not chosen:** refusing `generate_geometry` until the person confirms the cut-outs in the
+  dashboard. It would need a confirm button and a record the agent cannot write. The third
+  agent run tests the procedure first [INFERENCE: a gate is worth building if the agent still
+  skips the review].
+- **Tried (2026-12-08)** on a scratch copy of v10's run
+  (`data/scratch/2026-12-08_picks-try/`, with the clip):
+  - `pick-frames --track src-video-b5203a56d5aa_002 --count 4` proposed 4.40, 15.05, 20.78 and
+    29.06 s in 4.8 s; none holds the whole machine (border 5-9%);
+  - with pick 3 taken as a `detail` photo, its card showed "✓ Taken as a photo" and the others
+    "Not taken" (headless Edge).
+- **The MCP server must be restarted (`/mcp`)** before the next agent build, to pick up the
+  new instructions and `review_page`.

@@ -127,6 +127,7 @@ from moonwalkers.workspace import (
     sha256_of,
     video_suffix,
 )
+from moonwalkers.workspace.files import job_page
 from moonwalkers.workspace.track import pick_track_frames, track_video, use_tracked_masks
 from moonwalkers.workspace.video import add_video_frame as take_video_frame
 from moonwalkers.workspace.video import preview_video_frames as video_sheet
@@ -183,6 +184,9 @@ fact cited. Follow docs/agent-procedure.md. The usual order is:
 - preview_cutouts (open its sheet): where a photo's cut-out keeps what stands in front of the
   machine or loses part of it, give it a cutout with set_photo (decision 0029), which also
   corrects a view or use;
+- the person cannot see your files: when you ask them to review frames or cut-outs (always the
+  cut-outs, before generate_geometry), send them to the tools' review_page, the job's page in
+  the dashboard, section "For your review" (decision 0044);
 - add_reference_source, identify_machine, add_fact and add_control (cited reading notes);
 - generate_geometry, then inspect_geometry (open the PNG views it returns);
 - one moving part about +x (decision 0012): add_joint and set_scale;
@@ -587,7 +591,9 @@ def create_server(
         given a cutout, as the generator would, without generating (seconds; decision 0029).
         Writes <run>/cutouts/ (prepared PNGs and sheet.png), overwriting an earlier preview.
         Open the sheet: if a cut-out keeps what stands in front of the machine or loses part of
-        it, give the photo a cutout with set_photo and preview again."""
+        it, give the photo a cutout with set_photo and preview again. Before generate_geometry,
+        always ask the person to look at the cut-outs at review_page (each photo's card greys
+        what its cut-out leaves out) and to confirm, draw or skip (decision 0044)."""
         with guarded():
             run_dir = ws.run_dir(run)
             request = ws.request(run_dir)
@@ -598,6 +604,7 @@ def create_server(
                 sheet=str(done.sheet),
                 photos=[describe_cutout(name, info) for name, info in done.done.items()],
                 seconds=done.seconds,
+                review_page=job_page(run_dir),
             )
 
     # ----------------------------------------------------------------- video frames (0042)
@@ -638,6 +645,7 @@ def create_server(
                 blurred_share=round(done.blurred_share, 3),
                 tiles=tiles,
                 seconds=done.seconds,
+                review_page=job_page(run_dir),
                 note=f"{len(tiles)} frames shown, {blurred} of them blurred. Next: add_video_frame "
                 "with a tile's time and the view in the operator's words.",
             )
@@ -752,6 +760,7 @@ def create_server(
                 + (f" (photo {from_photo})" if from_photo else ""),
                 frames_tracked=done.record["frames_tracked"],
                 seconds=done.record["seconds"],
+                review_page=job_page(run_dir),
                 masks=masks,
                 note=(
                     f"{len(used)} photo(s) now cut out by the tracked mask; preview_cutouts next."
@@ -776,9 +785,10 @@ def create_server(
         least of the machine runs off the frame, the larger in frame on a tie. track: a folder
         name under <run>/tracks/ (default: the video's newest; make one with
         track_video_frames, a box on the clearest frame is enough). Writes
-        <run>/frames/<video>_picks.png; adds nothing. Open the sheet, name each pick's view in
-        the operator's words, show the picks to the user for review (decision 0042's update),
-        then add_video_frame at each time_s with sharpest_within_s 0. Frames filed after the
+        <run>/frames/<video>_picks.png, and each pick on its own for the job's page; adds
+        nothing. Open the sheet, name each pick's view in the operator's words, ask the user to
+        review them at review_page by their numbers (decisions 0042's update, 0044), then
+        add_video_frame at each time_s with sharpest_within_s 0. Frames filed after the
         track have no tracked mask: track again from one of them with prompt "mask" and
         use_for_photos, or cut them out as any photo."""
         with guarded():
@@ -811,10 +821,11 @@ def create_server(
                 track=ws.relative(done.track),
                 sheet=str(done.sheet) if done.sheet else None,
                 frames_tracked=done.frames_tracked,
+                review_page=job_page(run_dir),
                 picks=picks,
                 note=f"{found} of {len(picks)} windows gave a frame. Proposals only: name their "
-                "views, ask the user to review them, then add_video_frame at each time_s with "
-                "sharpest_within_s 0.",
+                "views, ask the user to review them at review_page by number (#n), then "
+                "add_video_frame at each time_s with sharpest_within_s 0.",
             )
 
     # -------------------------------------------------------------------- reading notes

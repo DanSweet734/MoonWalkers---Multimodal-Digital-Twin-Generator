@@ -152,8 +152,14 @@ When the agent asks about its frame picks or cut-outs, open the job's page:
 
   Each shows when it was made and opens full size. The page fetches a sheet again when the
   agent rewrites it.
+- **Frames the agent proposes** (from `pick_video_frames`) come first under their video, one card
+  each, numbered as the agent names them in its question (#1, #2 ...), with the frame's time and
+  how much of the machine is in frame. A frame taken as a photo is outlined and marked "✓ Taken
+  as a photo"; the others say "Not taken".
 - **Photos:** each photo the last cut-out preview showed is drawn with what the cut-out leaves
   out greyed, so a wrong cut-out shows at a glance; "Edit the cut-out" changes it.
+- The agent's tools give it this page's address (`review_page`), and it sends you here whenever
+  it asks about frames or cut-outs; it always asks about the cut-outs before generating.
 - Tried on 2026-12-07 on the real `haas-tm1/2026-12-02_run-001` (`haas/tm1@v10`): the frame
   sheet, two tracks and the cut-out sheet listed, and the three fed frames greyed outside the
   machine (headless Edge).
