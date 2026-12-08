@@ -250,7 +250,7 @@ def start():
             print(line)
 
     api, handle = _subscribe(on_step)
-    setattr(builtins, HANDLE, (api, handle))
+    setattr(builtins, HANDLE, (api, handle, _stage_id()))
     for program in programs:
         print(
             f"MoonWalkers runner: '{program.name}' on {program.joint_path}: "
@@ -283,15 +283,26 @@ def stop():
     previous = getattr(builtins, HANDLE, None)
     if previous is None:
         return
-    api, handle = previous
+    api, handle, *rest = previous
     if api == "simulation_manager":
-        from isaacsim.core.simulation_manager import SimulationManager
+        if rest and rest[0] != _stage_id():  # another file was opened: its callback went with it
+            print("MoonWalkers runner: the earlier one went with the file it ran on")
+        else:
+            from isaacsim.core.simulation_manager import SimulationManager
 
-        SimulationManager.deregister_callback(handle)
+            SimulationManager.deregister_callback(handle)
     elif hasattr(handle, "unsubscribe"):
         handle.unsubscribe()
     setattr(builtins, HANDLE, None)
     print("MoonWalkers runner: stopped the earlier runner")
+
+
+def _stage_id():
+    """The open stage's id. Opening a file clears SimulationManager's callbacks and starts its
+    ids again, so an id kept from another stage may now be another script's."""
+    import omni.usd
+
+    return omni.usd.get_context().get_stage_id()
 
 
 def _subscribe(callback):

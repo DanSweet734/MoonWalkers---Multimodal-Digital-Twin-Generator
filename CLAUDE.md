@@ -74,8 +74,8 @@ input."), so requests reuse it. **`haas/tm1@v8`** (run `2026-11-30_run-003`, `co
 his touched-up cut-outs, stand-ins for the side guards and pendant, levels 1-3 met (tip
 0.014 mm), IoU on v3's photos 0.745, 0.804, 0.793; **rejected** ("Not bad but missing the
 carousel shielding": its carousel cut took the generated drum). The shield waits for the next
-TM-1 build (Daniel). Restart Isaac Sim before a program check (the runner's stale callback id,
-not fixed).
+TM-1 build (Daniel). The runner's stale callback id is fixed (2026-12-08) in folders built from
+then on; an older program folder still wants a fresh Isaac Sim session.
 **Phase 2 is done** (PR #41 merged on Daniel's word, 2026-11-26): a fresh agent session built
 `haas/tm1@v5` (run `2026-11-25_run-001`, transcript `baa5b454`) from the same eight-photo job as
 v4 in 54.4 min, 100 MCP calls to 22 tools, no held-back file opened before `submit_twin`; quotes
@@ -92,7 +92,7 @@ rest headless -0.0135 mm (v5 -0.6445); needs review. **Daniel's Isaac Sim check 
 the head holds within 0.014 mm; O40001's tip within 0.014 mm of the path while cutting (v3
 0.017). The runner's failed first tries (v5's and v6's) are explained: opening a file resets
 SimulationManager's callback ids, and a re-run script deregisters a stale id that is now the
-other's (hand-off; the fix not built yet). The hold check (a spec warning for a soft hold) waits until the roadmap
+other's (fixed 2026-12-08: the scripts keep the stage's id and skip a stale one). The hold check (a spec warning for a soft hold) waits until the roadmap
 reaches it (Daniel); every build sets decision 0034's hold until then.
 **Phase 1 is done** (PR #40 merged): decision 0041 accepted by Daniel (2026-11-25): ordered edits
 (polygons and lines to add or remove) on any cut-out and an `auto` method, drawn in a job's page

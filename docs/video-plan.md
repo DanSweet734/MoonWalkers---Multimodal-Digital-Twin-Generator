@@ -653,8 +653,9 @@ path that exists. **Proposed shape** (a decision record, 0042):
   - `API = "omni.physx"` is not the fix: it starts the runner's clock one step from the
     recorder's (0.142 mm against the plan at the feed).
   - **The fix** is to keep the stage's id with the handle and skip deregistering when the stage
-    has changed. It is small, and not yet built: Daniel decides where it goes. Until then,
-    after opening another file, run the runner and the recorder twice before Play.
+    has changed. Built on 2026-12-08 ("Before the third run", below); program folders written
+    before then keep the old scripts, so for those, after opening another file, run the runner
+    and the recorder twice before Play, or restart Isaac Sim.
 
 #### What Phase 3 should know before designing
 - **The photo match needs one key** (Phase 2's tool gap 8). `score.photo_scores` fits a twin to
@@ -1279,6 +1280,23 @@ warned. [Decision 0045](decisions/0045-warning-of-a-large-patch.md) (accepted by
 - **Daniel (2026-12-08, after):** decision 0045 accepted; he restarted the MCP server again;
   the branch's pull request opens after the third run.
 - **Next:** the third agent run, from Daniel's new footage when he has filmed it.
+
+### Before the third run (2026-12-08)
+Daniel's word (2026-12-08): three small fixes while the footage waits, then a draft of the final
+report, and tool gaps 5 and 10 if time allows.
+1. **The runner's stale callback id** (Phase 3's "Why the runner sometimes does not start"):
+   `isaac_runner.py`, `isaac_controls.py` and `usd/isaac_recorder.py` keep the stage's id
+   (`omni.usd.get_context().get_stage_id()`) with their callback's, and `stop()` deregisters it
+   only on the same stage. Opening a file, even the same one again, gives a new stage id and has
+   already cleared the callback.
+   - **Headless trial** (`data/scratch/2026-12-08_stale-callback/trial.py`, Isaac Sim 6.2): open
+     one program folder's file, run the runner and the recorder, open another, run them again.
+     With the old scripts, recorder then runner: the runner removed the recorder's callback (id
+     2, now the recorder's). With the fixed scripts both stayed hooked, in either order and after
+     reopening the same file.
+   - Program folders written before 2026-12-08 keep the old scripts (they are copied at build
+     time): for those, restart Isaac Sim or run both scripts twice. Daniel's own check stays the
+     acceptance.
 
 ### Filming the TM-1 again (for the third agent run)
 What the last clips taught, and so what to film [INFERENCE unless cited]:
