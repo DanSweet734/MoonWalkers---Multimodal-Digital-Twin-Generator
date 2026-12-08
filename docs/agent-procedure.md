@@ -423,7 +423,13 @@ decision 0027 and its updates) is a worked example.
        table block). Set `loose_pieces: "remove"` on that part or cut them into the removed part.
        If it is the stand-in itself passing into the machine (the T33901's crank at the table's
        lowest setting), check its place and travel, and log it as an issue if it stays;
-     - `size_checks`: none given (step 7).
+     - `size_checks`: none given (step 7);
+     - `<part>.patches[n]` (decision 0045): the patch's one flat fan covers over 5% of the twin's
+       largest extent squared. A fan that large can hang where the machine has no surface:
+       `haas/tm1@v10`'s patch across the column's front ran through the work area (2.77 m2, its
+       edge 0.42 m from flat; Daniel rejected v10 for its mesh, 2026-12-02). Look at the part's
+       view; cut less so the hole is smaller, fill what the hole held with a stand-in, or say
+       why the patch stays in an issue.
      A warning you leave is said why in an issue; it does not stop the build;
    - the size checks, and the issues the twin will carry. An issue of yours that a later change
      made stale (v10's and v11's note of a flap that v10's cuts had removed) is withdrawn or

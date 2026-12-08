@@ -14,13 +14,17 @@ footage of the TM-1; filming instructions in `docs/video-plan.md`, "Filming the 
 then the final report before about 2026-12-17. **The lab's answers are shelved** (no response:
 the iRC program, Settings 78 and 30, the jogs). PR #46 merged on Daniel's word (2026-12-07),
 after checking Ava's PR #47 on main (no effect on ours; her lint and undeclared imports are hers).
-**Fix 1 is built** (decision 0044, proposed): the job's page shows "For your review" (each
+**Fix 1 is built** (decision 0044): the job's page shows "For your review" (each
 video's frame sheet, picks and tracks, then the cut-out sheet, from `JobDetail.review`) and
 greys what each photo's cut-out leaves out; tried on v10's run. **Fix 3 is built** (0044 accepted
 by Daniel 2026-12-08, with its update): each proposed frame shown on its own card, marked when
 taken as a photo (his request); `review_page` in four tools' answers; the procedure always shows
-the person the cut-outs before generating. Restart the MCP server (`/mcp`) before the third
-agent run. Next: fix 2 (the patch warning).
+the person the cut-outs before generating. Daniel restarted the MCP server (2026-12-08) and agreed
+to leave out a gate on `generate_geometry`: the third run shows whether the agent follows the new
+instructions. **Fix 2 is built** (decision 0045, proposed): `spec_warnings.patch_warnings` warns
+when a patch's fan is over 5% of the twin's largest extent squared (approved twins at most 3.7%;
+v4 25%, v10 9-36%; fires on v4 and v10 only). Next: the third agent run from Daniel's new
+footage, then the final report. Restart `/mcp` again before it (fix 2 changed the server).
 **`haas/tm1@v10`, the agent's first build from video, is done and rejected** (branch
 `feat/tm1-v10-agent-video-build`; run `2026-12-02_run-001`, transcript `015f102b`; the higher
 circle `20261119_133841.mp4`): 45.5 min to `submit_twin`, 101 MCP calls to 25 tools, no held-back

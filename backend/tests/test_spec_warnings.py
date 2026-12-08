@@ -16,8 +16,10 @@ import trimesh
 
 from moonwalkers.pipelines.b.parts_spec import PartsSpec, face_parts
 from moonwalkers.pipelines.b.spec_warnings import (
+    PATCH_AREA_SHARE,
     band_footprints,
     inside_shape,
+    patch_fans,
     shard_warnings,
     slab_warnings,
     spec_warnings,
@@ -216,3 +218,74 @@ def test_points_inside_boxes_cylinders_and_turned_boxes() -> None:
         [[0.0, 0.09, 0.0], [0.09, 0.0, 0.0], [1.19, 0.0, 0.04], [1.0, 0.06, 0.0], [0.5, 0, 0]]
     )
     assert inside_shape(shape, points).tolist() == [True, False, True, False, False]
+
+
+# ---------------------------------------------------------- a large patch (decision 0045)
+def opened_box(half: float) -> tuple[trimesh.Trimesh, PartsSpec]:
+    """A 1 m box, finely meshed, with a square of its front face (2 * half across) cut away as
+    a removed part and the hole patched on the frame."""
+    body = box((-0.5, -0.5, 0.0), (0.5, 0.5, 1.0))
+    for _ in range(4):
+        body = body.subdivide()
+    data: dict[str, Any] = {
+        "up": "+z",
+        "front": "+x",
+        "origin_xy": [0.0, 0.0],
+        "base_z": 0.0,
+        "scale": {"fact": "overall_height", "how": "the mesh's height"},
+        "fixed_part": "frame",
+        "cuts": [
+            {
+                "part": "opening",
+                "shapes": [
+                    {
+                        "shape": "box",
+                        "min": [0.45, -half, 0.5 - half],
+                        "max": [0.55, half, 0.5 + half],
+                    }
+                ],
+            }
+        ],
+        "parts": [
+            {
+                "part_id": "frame",
+                "name": "frame",
+                "kind": "cut",
+                "note": "test",
+                "patches": [{"near": [0.5, 0.0, 0.5], "note": "the opening"}],
+            },
+            {"part_id": "opening", "name": "opening", "kind": "removed", "note": "test"},
+        ],
+        "joints": [],
+        "size_checks": [{"fact": "overall_width", "measured_model_units": 1.0, "how": "box"}],
+        "decided_by": "test",
+        "method": "synthetic",
+    }
+    return body, PartsSpec.model_validate(data)
+
+
+def test_a_large_patch_warns_with_its_size_and_a_small_one_is_quiet() -> None:
+    """haas/tm1@v10's fault (2026-12-02): one flat fan across a large hole. A 0.6 m hole in a
+    1 m twin is over 5% of its size squared; a 0.15 m hole is not."""
+    mesh, parts = opened_box(0.3)
+    labels = face_parts(mesh, parts)
+    (fan,) = patch_fans(mesh, parts, labels, scale=1.0)
+    assert fan.part == "frame" and fan.number == 1
+    assert 0.5 < fan.span_m < 0.7 and fan.off_flat_m < 1e-9  # a flat face's hole
+    assert fan.share == pytest.approx(fan.area_m2) and fan.share > PATCH_AREA_SHARE
+    issues = spec_warnings(mesh, parts, scale=1.0)
+    assert refs(issues) == ["frame.patches[0]"]
+    assert "Patch 1 of 'frame'" in issues[0].message and "haas/tm1@v10" in issues[0].message
+    small, small_parts = opened_box(0.075)
+    assert spec_warnings(small, small_parts, scale=1.0) == []
+
+
+def test_a_patch_is_measured_in_metres() -> None:
+    """The share does not change with the scale; the area does, by its square."""
+    mesh, parts = opened_box(0.3)
+    labels = face_parts(mesh, parts)
+    (at_1,) = patch_fans(mesh, parts, labels, scale=1.0)
+    (at_2,) = patch_fans(mesh, parts, labels, scale=2.0)
+    assert at_2.area_m2 == pytest.approx(4 * at_1.area_m2)
+    assert at_2.span_m == pytest.approx(2 * at_1.span_m)
+    assert at_2.share == pytest.approx(at_1.share)

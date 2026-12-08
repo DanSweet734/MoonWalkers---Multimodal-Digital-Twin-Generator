@@ -1260,6 +1260,24 @@ so the user can make it even easier to choose."
 - **Restart the MCP server (`/mcp`)** before the third agent run.
 - **Next:** fix 2, the warning for a large, uneven patch.
 
+### Fix 2: a warning for a large patch (2026-12-08)
+Tool gap 3 (above): v10's patch across the column's front hung in the work area, and nothing
+warned. [Decision 0045](decisions/0045-warning-of-a-large-patch.md) (proposed):
+- **The warning:** `spec_warnings.patch_warnings` warns when a patch's fan is over 5% of the
+  twin's largest extent squared. The message gives the hole's span, the fan's area and how far
+  its edge is from flat. It shows in `preview_twin`'s issues and `dry_run_twin`'s
+  `spec_warnings`, and never changes `clean`.
+- **Measured on every stored several-part run** (`data/scratch/2026-12-08_patch-measure/`):
+  - the largest patch of any twin not rejected for its mesh is 3.7% (`haas/tm1@v3`, 0.217 m2);
+  - v4's is 25% (1.43 m2), and v10's are 36%, 14% and 9% (2.77, 1.05, 0.66 m2; the 2.77 m2 fan's
+    edge is 0.42 m from flat);
+  - the warning fires on v4 (one) and v10 (three) and nowhere else.
+- **The procedure** (step 8) names its fixes: cut less, a stand-in, or an issue saying why.
+- **Daniel (2026-12-08):** he restarted the MCP server, agreed with leaving out the gate on
+  `generate_geometry` (fix 3), and wants to see whether the agent follows the new instructions
+  in the third run.
+- **Next:** the third agent run, from Daniel's new footage when he has filmed it.
+
 ### Filming the TM-1 again (for the third agent run)
 What the last clips taught, and so what to film [INFERENCE unless cited]:
 - Both 2026-11-19 circles are portrait 4K at about 60 fps, and on neither does any frame hold the
