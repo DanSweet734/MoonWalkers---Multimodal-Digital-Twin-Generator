@@ -1262,7 +1262,7 @@ so the user can make it even easier to choose."
 
 ### Fix 2: a warning for a large patch (2026-12-08)
 Tool gap 3 (above): v10's patch across the column's front hung in the work area, and nothing
-warned. [Decision 0045](decisions/0045-warning-of-a-large-patch.md) (proposed):
+warned. [Decision 0045](decisions/0045-warning-of-a-large-patch.md) (accepted by Daniel, 2026-12-08):
 - **The warning:** `spec_warnings.patch_warnings` warns when a patch's fan is over 5% of the
   twin's largest extent squared. The message gives the hole's span, the fan's area and how far
   its edge is from flat. It shows in `preview_twin`'s issues and `dry_run_twin`'s
@@ -1276,6 +1276,8 @@ warned. [Decision 0045](decisions/0045-warning-of-a-large-patch.md) (proposed):
 - **Daniel (2026-12-08):** he restarted the MCP server, agreed with leaving out the gate on
   `generate_geometry` (fix 3), and wants to see whether the agent follows the new instructions
   in the third run.
+- **Daniel (2026-12-08, after):** decision 0045 accepted; he restarted the MCP server again;
+  the branch's pull request opens after the third run.
 - **Next:** the third agent run, from Daniel's new footage when he has filmed it.
 
 ### Filming the TM-1 again (for the third agent run)
@@ -1349,7 +1351,9 @@ Numbered when written: 0039 is written and 0040 is taken (PR labels), so 0041 is
 | Drawing and correcting a cut-out (amends 0029) | 1 |
 | A video as a source of photos (amends 0022): [0042](decisions/0042-a-video-as-a-source-of-photos.md), accepted | 3 |
 | Tracking the machine across a video's frames (amends 0029, 0042): [0043](decisions/0043-tracking-the-machine-across-a-videos-frames.md), accepted | 4 (b) |
-| The lab's iRC program, if it changes decision 0033 | beside |
+| Showing the person what they review: [0044](decisions/0044-showing-the-person-what-they-review.md), accepted | the last two weeks (fixes 1, 3) |
+| A warning for a large patch: [0045](decisions/0045-warning-of-a-large-patch.md), accepted | the last two weeks (fix 2) |
+| The lab's iRC program, if it changes decision 0033 | beside (shelved) |
 
 ### Questions for Daniel
 Answered on 2026-11-25: every recommendation taken ("Decided on review", above).
