@@ -1,6 +1,6 @@
 # 0045 - A warning for a large patch
 
-- **Status:** proposed (Claude Code, 2026-12-08), for Daniel's review
+- **Status:** accepted (Daniel, 2026-12-08)
 - **Date:** 2026-12-08
 - **Decided by:** team (Daniel), within the plan the advisors accepted on 2026-12-03 (fix 2)
 - **Amends:** decision 0041 (the spec warnings) and decision 0027 (patches)

@@ -21,7 +21,7 @@ by Daniel 2026-12-08, with its update): each proposed frame shown on its own car
 taken as a photo (his request); `review_page` in four tools' answers; the procedure always shows
 the person the cut-outs before generating. Daniel restarted the MCP server (2026-12-08) and agreed
 to leave out a gate on `generate_geometry`: the third run shows whether the agent follows the new
-instructions. **Fix 2 is built** (decision 0045, proposed): `spec_warnings.patch_warnings` warns
+instructions. **Fix 2 is built** (decision 0045, accepted by Daniel 2026-12-08): `spec_warnings.patch_warnings` warns
 when a patch's fan is over 5% of the twin's largest extent squared (approved twins at most 3.7%;
 v4 25%, v10 9-36%; fires on v4 and v10 only). Next: the third agent run from Daniel's new
 footage, then the final report. Restart `/mcp` again before it (fix 2 changed the server).
