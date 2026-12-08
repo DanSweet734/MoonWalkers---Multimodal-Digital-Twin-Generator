@@ -1307,6 +1307,9 @@ report, and tool gaps 5 and 10 if time allows.
    picking and step 5's tracking) now says to open a box track's sheet before picking from
    it, and, where it lost the machine, to file one frame, finish its cut-out, and track again
    with `prompt="mask"`. No code: the tools already track from a mask.
+4. **The final report's draft** ([docs/final-report.md](final-report.md), 2026-12-08): the
+   whole semester (every twin, the agent's builds, the scorecard, the limits and the gaps left),
+   with the video plan in detail; its section 6 waits for the third run.
 
 ### Filming the TM-1 again (for the third agent run)
 What the last clips taught, and so what to film [INFERENCE unless cited]:
