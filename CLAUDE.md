@@ -6,7 +6,14 @@ catalogs) into **functional digital twins** exported as OpenUSD (`.usd`) for NVI
 "Functional" = moving parts (joints) **and** control logic, confirmed by our advisors (Dr. Bingbing Li,
 Dr. Thomas Lu). Full background: `docs/research/project-context.md` (read sections as needed, don't load it all).
 
-## Current phase: the video plan, Phase 4 (b) - SAM 2 tracking across frames (starting 2026-11-30)
+## Current phase: the video plan's last two weeks (from 2026-12-07; branch `feat/video-plan-final-fixes`)
+**The advisors (meeting of 2026-12-03): the proposed plan is accepted.** In order: the three fixes
+(frames and cut-outs shown in the dashboard for review, a large-uneven-patch warning, the agent
+always shows the person its cut-outs), a third agent run from video (Daniel's new landscape
+footage of the TM-1; filming instructions in `docs/video-plan.md`, "Filming the TM-1 again"),
+then the final report before about 2026-12-17. **The lab's answers are shelved** (no response:
+the iRC program, Settings 78 and 30, the jogs). PR #46 merged on Daniel's word (2026-12-07),
+after checking Ava's PR #47 on main (no effect on ours; her lint and undeclared imports are hers).
 **`haas/tm1@v10`, the agent's first build from video, is done and rejected** (branch
 `feat/tm1-v10-agent-video-build`; run `2026-12-02_run-001`, transcript `015f102b`; the higher
 circle `20261119_133841.mp4`): 45.5 min to `submit_twin`, 101 MCP calls to 25 tools, no held-back
@@ -16,10 +23,7 @@ Daniel's Isaac Sim check: levels 1-3 for the joints and O40001 (tip 0.014 mm cut
 front hangs in the work area, a tall narrow mesh from close frames, plainer stand-ins; IoU on
 v3's photos 0.756, 0.751, 0.804. Daniel reviewed the frame picks without seeing them and was
 never shown a cut-out. Eleven tool gaps: `docs/video-plan.md`, "The agent's build from the
-higher circle (2026-12-02)". The advisors' page: https://claude.ai/artifact/TPQkoEC8sBVrwEX4RcRnME
-(meeting 2026-12-03; record their answers after it); then
-three fixes (frames and cut-outs shown in the dashboard, a large-patch warning, cut-outs always
-shown to the person).
+higher circle (2026-12-02)". The advisors' page: https://claude.ai/artifact/TPQkoEC8sBVrwEX4RcRnME.
 **`haas/tm1@v9` is done: levels 1-3 met (Daniel's Isaac Sim check), approved by Daniel in the dashboard ("Best one yet for video and image inputs"), so requests reuse it; PR #45 merged on his word (2026-11-30)** (branch
 `feat/tm1-v9-carousel-shield`; run `2026-11-30_run-004`, `part_cutting/2026-11-30_spec/
 compose_v9.py`; his word: "let's go your recommendation"): v8 with only the carousel's shield

@@ -1198,7 +1198,71 @@ checking chat's):
     gap 7).
 11. **No image library in the backend environment** for its own contact sheets (agent's gap 8).
 
+### The advisors' answers (meeting of 2026-12-03)
+Asked on their page (https://claude.ai/artifact/TPQkoEC8sBVrwEX4RcRnME, section 10); Daniel's
+report of the meeting:
+1. **The last two weeks: the proposed plan is accepted.** In order: the three fixes (frames and
+   cut-outs shown in the dashboard for review; a warning for a large, uneven patch; the agent
+   always shows the person its cut-outs), then a third agent run from video, then the final
+   report before the semester ends (about 2026-12-17).
+2. **Filming:** Daniel films the TM-1 again at the lab ("tomorrow", from his message after the
+   meeting), following the instructions below.
+3. **The lab's answers** (the arm's iRC program, the VF-3's Settings 78 and 30 and the +A and +B
+   jog, the TM-1's jog): still no response from the lab; the advisors said to **shelve them for
+   now**. Decision 0033's labelled test program stays the arm's level 3; the VF-3's +A and +B
+   stay stand-ins.
+
+PR #46 (v10's record and the advisors' page) was merged on Daniel's word after a check of
+Ava's PR #47 on main: it touched another README row, `example.env`, her worklog and new files in
+`pipelines/a/`, none of ours; the merged branch passed the quick tests (974 passed). Her new
+modules carry ruff findings and import packages not in `pyproject.toml` (pdfplumber, bs4,
+neo4j, ollama, paddleocr); `pipelines/a/__init__.py` does not import them, so nothing else is
+affected. Reported to Daniel, left to her (her pipeline).
+
+### Filming the TM-1 again (for the third agent run)
+What the last clips taught, and so what to film [INFERENCE unless cited]:
+- Both 2026-11-19 circles are portrait 4K at about 60 fps, and on neither does any frame hold the
+  whole machine (`pick_video_frames`' first rule found none; "Close frames", above). The higher,
+  closer circle gave v10's tall, narrow mesh; the chest-height circle gave v7-v9.
+- The TM-1 is 90 in wide, 64 in deep and 109 in high (Haas's operating dimensions,
+  `pipelines/b/haas_tm1.reference.json`, keys `overall_*`). Seen across a corner it is about
+  110 in (2.8 m) wide [INFERENCE: the diagonal of 90 by 64 in]. To hold 2.8 m high or wide with
+  some margin, a phone's main (1x) lens needs about 3.5-4 m from the machine's middle in either
+  orientation [INFERENCE: a 24 mm-equivalent lens, about 74 by 45 degrees in 16:9]. The 0.6x lens
+  fits from closer, with more bending at the edges.
+- The overlay cameras are orthographic (`photo_marks.Camera`), and the generator was trained on
+  rendered views [INFERENCE]: a view from farther away, with less perspective, suits both.
+- One clip of 30.1 s was 272.8 MB (about 9 MB/s); the upload takes 1 GiB a video
+  (`api/context.py`, `MAX_VIDEO_BYTES`) and four videos a job (`api/jobs.py`, `MAX_VIDEOS`), so
+  a clip at 4K 60 fps should stay under about 100 s.
+
+The instructions given to Daniel (2026-12-07):
+1. **Before filming:** ask the lab before moving anything. The caution panel by the pendant and
+   any stool or sign in front of the machine: if they may be moved aside for the filming, ask
+   whoever is responsible; otherwise film round them. Do not operate the machine.
+2. **Camera:** landscape; 4K at 60 fps as before; the 1x lens; zoom fixed for the whole clip;
+   stabilisation on; lock focus and exposure on the machine (press and hold on it) before
+   starting.
+3. **Clip 1, the main circle:** chest height, as far back as the room allows, so the whole
+   machine, from the floor to the top of the carousel and hoses and from the guard's end to the
+   pendant, fits with a hand's width of margin all round (about 3.5-4 m from its middle). A slow
+   full circle, the machine in the middle of the frame, pausing 3 s at each corner and each side
+   (eight stops); 60-90 s in all. Where the room stops you stepping back, keep walking at the
+   distance you have; do not move in closer.
+4. **Clip 2, only if clip 1 was cut off somewhere:** the same circle with the 0.6x lens from where
+   the room allowed.
+5. **Stills at the eight stops** of clip 1, from the same places (cheap insurance: v3 was built
+   from three corner photos).
+6. **Details, close, as evidence** (stills or short clips, not fed to the generator): the
+   carousel and its white shield; the table from above with its T-slots and anything bolted on;
+   the saddle and its handwheels; the spindle nose; the pendant; each side guard. v10's stand-ins
+   for these were plainer than v9's.
+7. **Filing:** upload clip 1 (and 2) in a new dashboard job, or hand over the files to be filed
+   under `inputs/videos/` with `SOURCES.md` rows and SHA-256 sums. A nameplate in a shot stays in
+   `data/`; its serial never goes in a commit.
+
 ## Beside the phases
+- **Shelved (the advisors, 2026-12-03):** the lab has not answered, so the two items below wait.
 - **The lab's iRC program** (expected the week of 2026-11-30): run on `igus/rebel6dof02@v5`, as the
   lab plan's Phase 3 ran the labelled test. Decision 0033 ("as is until we know if we get the
   program from the lab") is revisited then. It gives a program folder, and no new twin unless the
