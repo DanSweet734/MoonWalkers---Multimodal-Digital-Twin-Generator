@@ -1372,14 +1372,16 @@ The instructions given to Daniel (2026-12-07):
 every SHA-256 checked against the original). His notes: the machine stands close to the wall and
 other machines, so no full circle was possible, and at 1.0x the whole machine fitted in frame for
 only a few steps at the front; the lab was cluttered, and chips cover the table.
-- **`20261208_tm1_best-run_4k60.mp4`** (his best, after moving things aside): 46.5 s, landscape
+- **`20261208_tm1_0.6x_best-run_4k60.mp4`** (his best, after moving things aside; the 0.6x
+  lens, Daniel): 46.5 s, landscape
   3840 x 2160 at 60 fps, from the back-left round the front to the back-right. The whole machine
   is in frame at about 20-26 s, which no frame of either 2026-11-19 clip managed. A finger shows at
-  the left edge at about 26-34 s. Its lens is not in its name; its frames look as wide as the
-  0.6x clip's [INFERENCE, to confirm with Daniel].
+  the left edge at about 26-34 s. Daniel confirmed the 0.6x (ultra-wide) lens; its file and his
+  original are renamed to say so.
 - **`20261208_tm1_0.6x_before-moved-stuff_4k60.mp4`**: the same path before things were moved;
   the SME sign stands in front of the operator-right side and back.
-- **`20261208_tm1_1.0x_trial_1080p60.mp4`**: 6.6 s at 1920 x 1080 (not 4K, despite its name),
+- **`20261208_tm1_1.0x_trial_1080p60.mp4`**: 6.6 s at 1920 x 1080 (its original's name said 4K;
+  renamed on Daniel's word),
   the front square on from a distance.
 - **30 close-ups** (the 23 mm main camera): the carousel from six sides, both side guards, the
   pendant from six sides, the saddle and its handwheels, the spindle nose, the table with its two
@@ -1417,7 +1419,7 @@ fixes and the pre-run fixes on footage filmed for them. On this branch
   the tools' documentation, which the agent may read.
 - **No reference masks** for these frames: the cut-outs are judged by eye on the job's page and by
   the mesh's match to v3's photos (the scorer's `--photos`).
-- **A wide lens** bends straight edges near the frame's sides; the overlays' cameras are
+- **The 0.6x lens** (Daniel) bends straight edges near the frame's sides; the overlays' cameras are
   orthographic, so the photo overlays and IoU may read a little worse for it.
 
 #### Daniel's run-sheet
@@ -1428,13 +1430,14 @@ one). Keep them apart.
    `uv run python -m moonwalkers.api`; open http://127.0.0.1:8000/.
 2. **The job, in the dashboard:** manufacturer `Haas Automation`, model `TM-1`, **"Build a new
    version" ticked**; the one video
-   `data/machines/haas-tm1/inputs/videos/20261208_tm1_best-run_4k60.mp4` (420.8 MB; the upload
+   `data/machines/haas-tm1/inputs/videos/20261208_tm1_0.6x_best-run_4k60.mp4` (420.8 MB; the upload
    finds it by its SHA-256 and keeps one copy). Origin: "Filmed by Daniel Sweet in Dr. Li's lab,
-   CSUN, 2026-12-08; from the back-left round the front to the back-right (no full circle: the
-   wall and other machines); the team's own video; internal research only; may show serial
+   CSUN, 2026-12-08; 0.6x lens; from the back-left round the front to the back-right (no full
+   circle: the wall and other machines); the team's own video; internal research only; may show serial
    numbers, keep out of commits." Start the job; **draw nothing yet.** Tell the checking chat,
    which reads the job's `request.json` before the agent starts.
-3. **Record** (the Snipping Tool or the Game Bar, Win+Alt+R) and note the start and end times.
+3. **Record** the whole session for the semester's presentation and report (Daniel, 2026-12-08);
+   "Recording the run" below.
 4. **The agent:** a new Claude Code session at the repository's root; paste the prompt below;
    allow its tool calls as they come.
 5. **Its questions** are yours to answer; each goes in the report as human help. Likely ones:
@@ -1454,6 +1457,46 @@ one). Keep them apart.
    `twin.usdc`; level 2 as section 11; level 3 as section 12 (its program folder has the fixed
    scripts, so no restart is needed between files).
 8. **Review in the dashboard:** yours alone, once the checks are in.
+
+#### Recording the run (for the semester's presentation and report)
+Daniel wants the run's date, time, tool-call count, result and a screen recording (2026-12-08).
+The checking chat measures the first four from the session's transcript and the run folder; the
+recording is his. [INFERENCE throughout: what makes a recording usable later.]
+- **The tool:** the Snipping Tool's screen recording (Win+Shift+R, or Snipping Tool, Record),
+  drawn over the whole screen. Not the Game Bar (Win+Alt+R): it records one app's window, and the
+  run moves between VS Code and the browser. Nothing to install. **Make a 10 s test first** and
+  play it back: the picture is sharp, the clock shows, and the file saves. Check a few GB free
+  on the drive it saves to.
+- **The screen, set once for the whole run:**
+  - VS Code with the agent's session on one half and the browser with the job's page on the
+    other (Win+Left, Win+Right), so the agent and what you review show together;
+  - the taskbar clock visible (it dates and times the video);
+  - text large enough to read on a projector: Ctrl+= in VS Code two or three times, and the
+    same in the browser.
+- **Private things off the screen:** Do Not Disturb on (no notifications); email, chat and other
+  browser tabs closed; never open `.env`, a token or the nameplate photo while recording.
+- **Start** before the job: record the dashboard's upload of the best run (step 2) if you like,
+  or start just before pasting the prompt. Note the clock time at the start.
+- **While it builds:** keep recording through the waits (generation about a minute, tracking
+  about 90 s, dry runs); they are cut later. When the agent asks you something, open the job's
+  page, "For your review", on screen before you answer: that moment shows the fixes at work. If
+  you draw a cut-out, draw it on screen. If the recording stops, start a new part at once and
+  note the time.
+- **End** after the agent's last summary: show the twin's page in the dashboard (`haas/tm1@v11`,
+  needs review), then stop. Note the time.
+- **Afterwards:** save the recording (or its parts) to
+  `data/machines/haas-tm1/runs/<the run>/screen-recording/` (gitignored; the run folder is the
+  job's) and tell the checking chat. A shorter cut for the presentation (the key moments at
+  speed, with the clock) can be made with ffmpeg, already on the PATH, if asked.
+- **Isaac Sim (step 7):** recording the twin's checks the same way gives the presentation the
+  machine moving and O40001 cutting.
+
+**What the checking chat hands Daniel after the run** (for the presentation and the report):
+the date; the session's start and end, and the time to `submit_twin`; the MCP tool calls in all
+and by tool; the questions it asked and his answers (frame picks, cut-outs, scale); what it
+built (parts, stand-ins, joints, program); both validators; the spec warnings and what it did
+with them; his Isaac Sim levels; the scorecard beside v3, v5, v8, v9 and v10; his review; and
+the moments in the recording worth showing, with their times.
 
 #### The agent's starter prompt
 ```text
@@ -1534,7 +1577,8 @@ Afterwards:
   did", the worklog, the README and CLAUDE.md; the branch's pull request; stop.
 
 - [x] The footage filed (2026-12-08)
-- [ ] Daniel's choices: the best run as the job's one video; the close-ups as evidence; the lens
+- [x] Daniel's choices (2026-12-08, "All is confirmed"): the best run as the job's one video; the
+      close-ups as evidence; the best run's lens is the 0.6x
 - [ ] The run; Daniel's checks; the scorecard; the record; the pull request
 
 ## Beside the phases
