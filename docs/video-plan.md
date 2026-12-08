@@ -1297,6 +1297,16 @@ report, and tool gaps 5 and 10 if time allows.
    - Program folders written before 2026-12-08 keep the old scripts (they are copied at build
      time): for those, restart Isaac Sim or run both scripts twice. Daniel's own check stays the
      acceptance.
+2. **Tool gap 7: `preview_twin` stops when one patch no longer finds its hole.** The preview
+   (`inspection.placeable_patches`) now leaves such a patch out, with an error on
+   `<part>.patches[n]` that says so, and shows the twin with that hole open and listed under
+   `holes` with its centre. Only the preview is lenient: a dry run and `submit_twin` still refuse
+   the spec. The procedure's table of errors says what to do. Tested on a synthetic box and
+   through the MCP tools (the drill-press test, a stale patch at (9, 9, 9)).
+3. **Tool gap 6: a track from a SAM box alone lost the machine.** The procedure (step 2's
+   picking and step 5's tracking) now says to open a box track's sheet before picking from
+   it, and, where it lost the machine, to file one frame, finish its cut-out, and track again
+   with `prompt="mask"`. No code: the tools already track from a mask.
 
 ### Filming the TM-1 again (for the third agent run)
 What the last clips taught, and so what to film [INFERENCE unless cited]:

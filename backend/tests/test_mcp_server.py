@@ -990,6 +990,18 @@ async def test_an_agent_builds_a_twin_of_several_parts_through_the_tools(
         preview = (await ok(client, "preview_twin", run=run))["result"]
         assert preview["holes"] == []
         assert any(i["message"].startswith("Patched") for i in preview["issues"])
+        # a patch that finds no hole (a cut moved) is left out of the preview with an error,
+        # and the preview still shows the twin (the agent's gap 4 of 2026-12-02)
+        frame = next(p for p in spec["parts"] if p["part_id"] == "frame")
+        patched = [{"near": h["centre"], "note": "under the table"} for h in holes]
+        patched = [p for p, h in zip(patched, holes, strict=True) if h["part"] == "frame"]
+        stale = {"near": [9.0, 9.0, 9.0], "note": "a hole that moved"}
+        await ok(client, "set_spec_part", run=run, part=dict(frame, patches=[stale, *patched]))
+        preview = (await ok(client, "preview_twin", run=run))["result"]
+        assert {p["part_id"] for p in preview["parts"]} >= {"frame", "table"}
+        errors = [i for i in preview["issues"] if i["severity"] == "error"]
+        assert [i["ref"] for i in errors] == ["frame.patches[0]"]
+        await ok(client, "set_spec_part", run=run, part=dict(frame, patches=patched))
         # it stands on its own base, keeps no shards and has a size check (decision 0041)
         assert not [i for i in preview["issues"] if "the lab report's gap" in i["message"]]
         submitted = await ok(client, "submit_twin", run=run)

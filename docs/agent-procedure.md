@@ -104,6 +104,11 @@ the job is done. Otherwise the job waits for you:
         is not the view you need. On the TM-1's portrait clip no frame held the whole machine,
         and four picks gave the right side, the front-left corner, the left guard close up and
         the back (2026-11-30). Picks are proposals: review them with the person as in step 3.
+        **Open the track's `sheet` before picking from it:** a box alone can lose the machine
+        (on the TM-1's portrait clip, `haas/tm1@v10`'s box track from 14.05 s lost it after
+        about 20 s, 2026-12-02), and picks from a lost track are not to be trusted. If it lost
+        the machine, add one clear frame (item 4), finish its cut-out (step 5), track again from
+        that photo with `prompt="mask"`, and pick from that track (`track=<its name>`).
      3. **Ask the person to review your picks** before adding them (Daniel, 2026-11-30, as for
         the cut-outs, item 5). **They cannot see your files:** send them to the job's page in
         the dashboard, the `review_page` the tools return, section "For your review" (decision
@@ -179,7 +184,10 @@ the job is done. Otherwise the job waits for you:
      "mask": <its mask>}`), then `preview_cutouts`. On the TM-1 a finished mask carried at IoU
      0.88-0.95 to frames a third of the way round the machine, against 0.53-0.83 for SAM alone
      with the same boxes. Without a finished cut-out, a SAM box on the view where the machine
-     stands clearest of the room (`prompt="sam"`) still carried 0.88-0.92 to the others. A
+     stands clearest of the room (`prompt="sam"`) still carried 0.88-0.92 to the others on the
+     lower circle, but lost the machine after about 20 s of the higher circle (`haas/tm1@v10`,
+     2026-12-02). So track from a finished cut-out whenever you have one, and open any box
+     track's sheet to see that the mask stays on the machine to the clip's end. A
      tracked mask can keep what stands in front of the machine where no prompted frame showed
      it (the TM-1's caution panel): remove it with an edit, as above.
    - Preview again after each change. Specks are dropped by `min_piece` (default 0.02).
@@ -478,7 +486,7 @@ Tool errors say what is wrong. The common ones:
 | "citations of unknown sources" | Cite a `source_id` recorded with `add_reference_source`, not the photo from `add_input` |
 | "the geometry spec is not complete" | One spindle: call both `add_joint` and `set_scale`. Several parts: set what the message names (it says "still to set ..." or why the pieces do not make a spec, such as a joint joining a part not set yet) |
 | "a single spindle's joint and scale cannot be added" / "start a new run for a spec of several parts" | A run's spec is of one kind: start a new run to switch |
-| "no open edge loop within 0.02 model units" | A patch's `near` must be a hole's centre from `preview_twin`'s `holes` |
+| "no open edge loop within 0.02 model units" | A patch's `near` must be a hole's centre from `preview_twin`'s `holes`. After a cut moves, `preview_twin` leaves such a patch out, with this error on `<part>.patches[n]`, and lists its hole open: give the patch the hole's new centre, or drop it. A dry run and `submit_twin` refuse the spec until then |
 | "give measured_model_units" | Only the overall depth, width and height are measured by the pipeline; measure any other length yourself |
 | "already built its twin" / "already assembled" / "already generated" | The run folder is fixed: start a new run (`new_version=true` for a rebuild) |
 | "the image-to-3D generator is not configured" | The person must set `MOONWALKERS_GEN_ROOT` for the server |

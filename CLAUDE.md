@@ -24,7 +24,10 @@ to leave out a gate on `generate_geometry`: the third run shows whether the agen
 instructions. **Fix 2 is built** (decision 0045, accepted by Daniel 2026-12-08): `spec_warnings.patch_warnings` warns
 when a patch's fan is over 5% of the twin's largest extent squared (approved twins at most 3.7%;
 v4 25%, v10 9-36%; fires on v4 and v10 only). Daniel restarted `/mcp` after it
-(2026-12-08). Next: the third agent run from his new footage, then the final report; the
+(2026-12-08). **Before the third run** (Daniel's word, 2026-12-08; the video plan,
+"Before the third run"): the Isaac Sim scripts' stale callback id fixed, tool gaps 7 (a stale
+patch no longer stops `preview_twin`) and 6 (box tracks) closed; restart `/mcp` again. Then a
+draft of the final report, and tool gaps 5 and 10 if time allows. Next: the third agent run from his new footage, then the final report; the
 branch's PR opens after the third run (Daniel).
 **`haas/tm1@v10`, the agent's first build from video, is done and rejected** (branch
 `feat/tm1-v10-agent-video-build`; run `2026-12-02_run-001`, transcript `015f102b`; the higher

@@ -14,7 +14,8 @@ import numpy as np
 import pytest
 import trimesh
 
-from moonwalkers.pipelines.b.parts_spec import PartsSpec, face_parts
+from moonwalkers.pipelines.b.inspection import placeable_patches
+from moonwalkers.pipelines.b.parts_spec import HolePatch, PartsSpec, face_parts
 from moonwalkers.pipelines.b.spec_warnings import (
     PATCH_AREA_SHARE,
     band_footprints,
@@ -289,3 +290,22 @@ def test_a_patch_is_measured_in_metres() -> None:
     assert at_2.area_m2 == pytest.approx(4 * at_1.area_m2)
     assert at_2.span_m == pytest.approx(2 * at_1.span_m)
     assert at_2.share == pytest.approx(at_1.share)
+
+
+def test_a_preview_leaves_out_a_patch_that_finds_no_hole() -> None:
+    """The agent's gap 4 of 2026-12-02: after a cut moved, one stale patch stopped the whole
+    preview. Now the preview leaves it out with an error naming it, and keeps the others."""
+    mesh, spec = opened_box(0.3)
+    same, missed = placeable_patches(mesh, spec)
+    assert same is spec and missed == []
+    stale = spec.part("frame").model_copy(
+        update={
+            "patches": [HolePatch(near=(-0.5, 0.0, 0.5), note="moved"), *spec.part("frame").patches]
+        }
+    )
+    spec = spec.model_copy(update={"parts": [stale, spec.part("opening")]})
+    kept, missed = placeable_patches(mesh, spec)
+    assert [i.ref for i in missed] == ["frame.patches[0]"]
+    assert missed[0].severity == "error" and "set_spec_part" in missed[0].message
+    assert [p.near for p in kept.part("frame").patches] == [(0.5, 0.0, 0.5)]
+    assert len(spec.part("frame").patches) == 2  # the stored spec is not changed

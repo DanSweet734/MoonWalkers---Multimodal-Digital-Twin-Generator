@@ -53,8 +53,10 @@ from .parts_spec import (
     OpenLoop,
     PartsSpec,
     assemble_parts,
+    face_parts,
     open_loops,
     oriented_mesh,
+    patch_hole,
     removed_labels,
 )
 from .pipeline import (
@@ -319,8 +321,9 @@ def preview_parts_spec(
     it; that takes about a minute a photo."""
     known = cited_length(reference, spec.scale.fact, "the scale")
     out_dir = Path(out_dir)
-    model = assemble_parts(mesh_path, spec, known, out_dir / "meshes")
     mesh = oriented_mesh(mesh_path, spec)
+    spec, missed = placeable_patches(mesh, spec)
+    model = assemble_parts(mesh_path, spec, known, out_dir / "meshes")
     fitted = fit_fed_photos(mesh, prepared, spec.yaw_deg) if prepared is not None else []
     views = write_spec_views(mesh, spec, model.scale_factor, out_dir, fitted)
     checks = [
@@ -334,8 +337,47 @@ def preview_parts_spec(
     )
     # decision 0041: the faults behind haas/tm1@v4's rejection (gaps 2, 3 and 9)
     warned = spec_warnings(mesh, spec, model.scale_factor)
-    issues = [*parts_issues(spec, model), *faults, *warned]
+    issues = [*missed, *parts_issues(spec, model), *faults, *warned]
     return PartsPreview(model, views, fitted, checks, issues, holes)
+
+
+def placeable_patches(mesh: trimesh.Trimesh, spec: PartsSpec) -> tuple[PartsSpec, list[Issue]]:
+    """``spec`` with each patch that finds no hole left out, and an error for each, so a
+    preview still shows the twin and lists the hole open with its centre (the agent's gap 4 of
+    2026-12-02: one stale patch after a cut moved stopped the whole preview). A dry run and a
+    build still refuse the spec: only the preview leaves a patch out."""
+    labels = face_parts(mesh, spec)
+    parts, missed = [], []
+    for part in spec.parts:
+        faces = np.flatnonzero(labels == part.part_id)
+        if part.kind != "cut" or not part.patches or not len(faces):
+            parts.append(part)  # a cut part with no faces is the assembly's error to report
+            continue
+        piece = mesh.submesh([faces], append=True)
+        piece.remove_unreferenced_vertices()
+        kept = []
+        for number, patch in enumerate(part.patches):
+            try:
+                piece = patch_hole(piece, patch.near, part.part_id)
+            except ValueError as exc:
+                missed.append(
+                    Issue(
+                        severity="error",
+                        ref=f"{part.part_id}.patches[{number}]",
+                        message=(
+                            f"{exc}. This preview leaves the patch out, so its hole shows open "
+                            "(under holes, with its centre): give the patch that centre with "
+                            "set_spec_part, or drop it. A dry run and a build refuse the spec "
+                            "until then"
+                        ),
+                    )
+                )
+            else:
+                kept.append(patch)
+        parts.append(
+            part if len(kept) == len(part.patches) else part.model_copy(update={"patches": kept})
+        )
+    return (spec.model_copy(update={"parts": parts}) if missed else spec), missed
 
 
 def format_parts_preview(preview: PartsPreview) -> str:

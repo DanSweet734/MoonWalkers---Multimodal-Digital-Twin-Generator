@@ -132,7 +132,7 @@ job. Read-only tools change nothing.
 | 27 | `remove_spec_entry` | Take a part or joint out of the spec | Run, which, id | The spec's status |
 | 28 | `set_scale_length` | Scale by any cited length | Run, fact, measured length, how | The spec's status |
 | 29 | `set_size_checks` | Compare more cited lengths with the model | Run, checks | The spec's status |
-| 30 | `preview_twin` | Try the spec without storing anything | Run | Parts, sizes, holes, PNG views to look at, and each part NVIDIA's validator would warn about (zero-area faces, non-manifold points); among the issues, decision 0041's spec warnings (a slab under the twin, shards in a stand-in's way, no size checks) |
+| 30 | `preview_twin` | Try the spec without storing anything | Run | Parts, sizes, holes, PNG views to look at, and each part NVIDIA's validator would warn about (zero-area faces, non-manifold points); among the issues, decision 0041's spec warnings (a slab under the twin, shards in a stand-in's way, no size checks), and an error for each patch that finds no hole, which the preview leaves out (the dry run and the build refuse it) |
 | 31 | `dry_run_twin` | Try the build without storing anything (the lab's plan, tool gap 7) | Run | The build's message, and our and NVIDIA's validators' findings on every file, from a scratch copy of the data folder; the spec warnings (`spec_warnings`), which do not change `clean` |
 | 32 | `submit_twin` | Build and store the twin, or reuse it | Run | The twin version, its files, and the validators' findings |
 
