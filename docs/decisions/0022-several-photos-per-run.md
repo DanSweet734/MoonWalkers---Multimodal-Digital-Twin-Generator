@@ -10,7 +10,7 @@
   the up axis)
 - **Amended by:** decision 0029 (a photo's entry may carry a `cutout`: how the generator cuts
   the machine out of it)
-- **Update (2026-12-08, for Daniel's review):** the plan's smallest rectangle measures the turn
+- **Update (2026-12-08, accepted by Daniel the same day):** the plan's smallest rectangle measures the turn
   where the base footprint cannot (below)
 
 ## Context
@@ -170,7 +170,7 @@ says what to change:
   or photos that are not 90° apart, may come out differently; the measured turn will show it.
 - **Reversing it:** drop the `photos` map and the view rules; one-photo runs never used them.
 
-## Update: the turn where the base has no long axis (2026-12-08, for Daniel's review)
+## Update: the turn where the base has no long axis (2026-12-08, accepted by Daniel)
 The video plan's tool gap 5 (`docs/video-plan.md`, "The agent's build from the higher circle"):
 on `haas/tm1@v10`'s mesh the lowest 6% of the height is only a foot under the base, so
 `footprint_deg` came back None, and the agent scanned the turn by plan area with its own script

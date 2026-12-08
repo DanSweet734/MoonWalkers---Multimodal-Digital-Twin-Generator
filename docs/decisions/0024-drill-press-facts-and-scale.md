@@ -6,7 +6,7 @@
 - **Date:** 2026-10-27
 - **Decided by:** team (Daniel)
 - **Amends:** decision 0012 (the scale may come from any cited length, not only a centre height)
-- **Update (2026-12-08, for Daniel's review):** an overall extent may be given the span the cited
+- **Update (2026-12-08, accepted by Daniel the same day):** an overall extent may be given the span the cited
   length covers (below)
 
 ## Context
@@ -166,7 +166,7 @@ then let's avoid it for now unless instructed by our stake holders."
   inertia makes the spring return bounce (v3: settled in 3.9 s; v4: 5.7 s; Phase 1: 0.83 s).
   Nothing at levels 1 and 2 fails because of it.
 
-## Update: what an overall extent spans (2026-12-08, for Daniel's review)
+## Update: what an overall extent spans (2026-12-08, accepted by Daniel)
 The video plan's tool gap 10: `haas/tm1@v10`'s agent scaled by the cited 109 in height, which
 the pipeline measured as the mesh's whole extent, from a foot under the base (z -0.999) to the
 top of the cable carrier (z 0.996). `set_scale_length` could not leave out the foot or say what

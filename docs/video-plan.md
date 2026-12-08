@@ -1313,7 +1313,7 @@ report, and tool gaps 5 and 10 if time allows.
 5. **Tool gap 5: the turn where the base has no long axis.** `inspect_geometry` now also gives
    `plan_deg`, the further turn that makes the mesh's outline seen from above smallest
    (`mesh_tools.plan_turn`), and a warning names it when `footprint_deg` is None.
-   [Decision 0022](decisions/0022-several-photos-per-run.md), update, for Daniel's review.
+   [Decision 0022](decisions/0022-several-photos-per-run.md), update, accepted by Daniel (2026-12-08).
    - **Tried on every stored mesh** (`data/scratch/2026-12-08_plan-turn/`): on v10's, 31.5° (the
      agent's script found 30-36° and it chose 33°); elsewhere within 0-4.6° of the chosen turn,
      but 9.3° on v4. The footprint stays first where it has a long axis.
@@ -1321,8 +1321,9 @@ report, and tool gaps 5 and 10 if time allows.
    an overall length covers along its axis (from `base_z` to the top, say), and its answer's
    `scale_measured` says what was measured and what the mesh reaches beyond it. Specs without a
    span measure as before. [Decision 0024](decisions/0024-drill-press-facts-and-scale.md),
-   update, for Daniel's review.
-7. **Restart the MCP server (`/mcp`)** before the third run: both change the tools' answers.
+   update, accepted by Daniel (2026-12-08).
+7. **Restart the MCP server (`/mcp`)** before the third run: both change the tools' answers
+   (done by Daniel, 2026-12-08).
 
 ### Filming the TM-1 again (for the third agent run)
 What the last clips taught, and so what to film [INFERENCE unless cited]:

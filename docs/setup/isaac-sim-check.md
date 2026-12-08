@@ -853,5 +853,10 @@ their own lights.
   the Property panel.
 - **The spindle drops or flies away:** the joint is not holding it. Copy the console messages.
 - **The spindle turns about the wrong axis, or wobbles:** the joint frame or axis is wrong.
+- **A program's runner does not start, or the recorder writes nothing,** after another file was
+  opened in the same session, and the console says "Unable to deregister callback": in a program
+  folder written before 2026-12-08, one script removed the other's callback (`docs/video-plan.md`,
+  Phase 3's "Why the runner sometimes does not start"). Restart Isaac Sim, or run both scripts
+  twice. Folders written since then skip a callback left from another file.
 - **The view is black:** Isaac Sim normally adds a light (see above). If it does not, add a dome
   light from the Create menu (not confirmed for 6.2).

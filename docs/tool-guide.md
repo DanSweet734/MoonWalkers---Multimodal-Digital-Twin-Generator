@@ -5,7 +5,7 @@ us, what goes in and what comes out. The diagrams of how they fit together are i
 [how-a-twin-is-built.md](how-a-twin-is-built.md).
 
 Written on 2026-11-02, updated on 2026-11-09 for the lab's machines plan, Phase 1 (decisions
-0029 and 0030), and on 2026-11-30 for the video plan's Phase 3 (decision 0042). Versions are from `backend/uv.lock`, `dashboard/package.json` and the setup guides
+0029 and 0030), on 2026-11-30 for the video plan's Phase 3 (decision 0042), and on 2026-12-08 for its last fixes. Versions are from `backend/uv.lock`, `dashboard/package.json` and the setup guides
 named in each row.
 
 **Contents**
@@ -240,5 +240,10 @@ Pasted into Isaac Sim's Script Editor (`docs/setup/isaac-sim-check.md`).
 | Script | What it does | In | Out |
 |---|---|---|---|
 | `record_joints.py` | Records every joint after each physics step | The open twin | `recordings/*.csv`: time, then each joint's position and velocity |
-| `run_program.py` | Drives the HA5C's spindle through its program, shows the CNC relay, and can hold for Cycle Start | `program.usdc` | The spindle following the program |
+| `run_program.py` | Drives a twin through its program: the HA5C's spindle (with the CNC relay, and Cycle Start), the arm's joints, the hand's, and a mill's axes, spindle and trunnion | `program.usdc` | The joints following the planned trajectory |
 | `run_controls.py` | Runs the T33901's controls: scenarios, or live from the Property panel (plug, key, paddle, speed, pull) | `controls.usdc` | The spindle and quill as the operator commands them |
+
+Each script keeps its physics callback with the open stage's id. Run again on the same stage, it
+replaces its earlier callback; after another file was opened, it leaves the old id alone, since
+opening a file already cleared it and the id may now be another script's (2026-12-08). Program
+folders written before then keep the old scripts: for those, restart Isaac Sim between files.

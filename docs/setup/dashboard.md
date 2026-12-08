@@ -1,7 +1,8 @@
 # Running the API and the dashboard (Phase 5)
 
 The dashboard is a web page for people: upload machine photos (one, or several with where each was
-taken, decision 0022), follow the job, and look at a twin with its sources and reviews. The API behind it (`moonwalkers.api`, decision 0014) works on the
+taken, decision 0022) or walkthrough videos (decision 0042), follow the job, draw a cut-out,
+review the agent's frames and cut-outs, and look at a twin with its sources and reviews. The API behind it (`moonwalkers.api`, decision 0014) works on the
 same `data/` folder as the agent's MCP server. Both run only on this computer.
 
 Prerequisites: the backend synced (`uv sync` in `backend/`) and the dashboard's packages installed
