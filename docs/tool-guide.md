@@ -206,6 +206,30 @@ build from the higher circle"):
   that hangs in the work area; nothing reports a patch's size or flatness.
 - **The hold:** decision 0034's, as the procedure now says (v5's fault gone).
 
+**How they did in the third agent run** (`haas/tm1@v11`, run `haas-tm1/runs/2026-12-08_run-001`,
+2026-12-08, approved; [docs/video-plan.md](video-plan.md), "The third agent run (2026-12-08)"):
+- **`review_page` and the job's page** (decision 0044): the agent sent Daniel to "For your review"
+  for its frames and, before `generate_geometry`, for its cut-outs. He saw both, and drew one
+  correction in the dashboard's editor ("Edit the cut-out"), which the agent then checked with
+  `preview_cutouts`.
+- **`pick_video_frames`:** used this time (from a SAM box track of the front frame); of its four
+  picks, two were sides, as it picks by windows of time. The agent kept one and took two corners
+  from the contact sheet instead.
+- **`track_video_frames`:** twice, as the procedure says: a box track for the picks, then a
+  track from the finished front-left cut-out, which gave the other two frames' cut-outs (two
+  edits on one, none on the other).
+- **The patch warning** (decision 0045): did not fire; v11's long patch faces are on the guards'
+  and base's edges.
+- **`inspect_geometry`'s `plan_deg`** (decision 0022, update): gave -32.5° at yaw 0, from which
+  the agent set its yaw of 57.5°.
+- **`set_scale_length`:** twice (the table's length, then the width Daniel chose), with `how`
+  saying what the width spans.
+- **Fell short:** `add_input` refused evidence photos after `generate_geometry` (the close-ups went
+  in through `add_reference_source`); nothing checks the spindle joint's sense against M03 (v11's
+  turns the wrong way) or a stand-in's travel against the fixed mesh (its table clips both
+  guards); the agent again measured sections with its own scripts. Seven gaps in the plan's
+  record.
+
 ## Commands people run
 From `backend/` with `uv run python -m ...`; CLAUDE.md lists them all.
 

@@ -1579,7 +1579,90 @@ Afterwards:
 - [x] The footage filed (2026-12-08)
 - [x] Daniel's choices (2026-12-08, "All is confirmed"): the best run as the job's one video; the
       close-ups as evidence; the best run's lens is the 0.6x
-- [ ] The run; Daniel's checks; the scorecard; the record; the pull request
+- [x] The run (2026-12-08); Daniel's checks; the scorecard; the record
+- [ ] The pull request
+
+### The third agent run (2026-12-08)
+The record: the agent's own entry in [worklog 2026-12-08](worklog/2026-12-08.md) ("The third
+agent run from video"), the checking chat's entry after it, and the run's `RUN.md` (findings,
+Daniel's check, his review, and the times of the screen recording's moments).
+- **The session** (transcript `5e19aa62`; Daniel's screen recording, OBS, from 21:03:41): the
+  prompt at 21:07:39 PST, `submit_twin` at 21:56:49 (**49.1 min**), the session's end at 22:03:39
+  (56.0 min; Daniel's stopwatch about 56). **114 MCP calls to 27 of the 32 tools** before
+  submitting, 115 to 28 with `request_twin`; 282 tool calls of every kind. Its context was
+  compacted once (21:37). No held-back path before `submit_twin`: its own run, its own dry run and
+  its session's temp folder only. No serial number in its worklog entry.
+- **The frames:** `pick_video_frames` (from a SAM box track of the front frame) proposed 1.15,
+  13.80, 34.79 and 44.39 s; by time windows, two were sides. The agent proposed three corners,
+  16.38 s and 30.14 s from the contact sheet with pick 44.39 s, and **sent Daniel to the job's
+  page**: "Three corners (Recommended)".
+- **The cut-outs:** the front-left by SAM's box and points and four edits; tracked by SAM 2 from
+  that finished mask; the front-right with two edits, the back-right unchanged. **The agent sent
+  Daniel to the job's page before generating**; he answered "I'll draw changes", drew the
+  coolant hose's arc on the back-right (17 points, about 3 min), then "Done, generate".
+- **The scale:** at the table's cited 47.75 in the generated guards stood closer than the table's
+  travel, so the agent asked: Daniel chose "Width, 90 in (Recommended)".
+- **What it built:** `haas/tm1@v11`: the frame (side guards and pendant as generated), the head
+  and the carousel's cover cut from the mesh; stand-ins for the table (with its chip-guard box
+  and end shields), the saddle (with the Y handwheel), the spindle nose and the 10-pocket
+  carousel; decision 0034's hold; O40001's program folder. `dry_run_twin` clean on its first call
+  with no spec warnings; both validators clean on all five files (re-run by the checking chat).
+
+**Daniel's Isaac Sim check (2026-12-08; log `kit_20261208_222939.log`, no errors):**
+`twin.usdc` "nothing moved and all looked good" (the head at -0.0135 mm); `checks/slide.usdc`
+"looked smooth but table clipped into both side guards"; each axis to its upper end within
+0.003 mm at 84.67 mm/s; `checks/spin.usdc` "both carousel and spindle spun counter clockwise";
+targets typed in `twin.usdc` reached, and Shift + drag did not move the head; O40001 "all looked
+great": the tip within 0.014 mm of the path while cutting, every block within 0.01 s.
+**Levels 1-3 met. Approved in the dashboard:** "Smoother mesh, good detail. Missing back of left
+side guard". Requests now reuse v11.
+
+**What is wrong with it** (the checking chat; renders and scripts in
+`data/scratch/2026-12-08_v11-check/`):
+1. **The table clips both side guards** at the ends of X: 0.062 m into the operator's-left one,
+   0.048 m into the right (`guards.py`; the guards 1.904 m apart inside, the table's sweep
+   2.016 m). The agent logged the left only and had told Daniel the width's scale would clear.
+2. **The spindle turns the wrong way for M03.** "M03 turns the spindle on in a clockwise
+   direction" (2023 manual, PDF p. 104); v11's axis is +z, so M03 turns it counter-clockwise
+   seen from above [INFERENCE: that Haas's clockwise is seen looking down the spindle]. v3 and
+   v10 share it; v5, v8 and v9 use -z. Found by the agent after submitting.
+3. **Smaller:** the nose is the generated one's size (likely too wide); the carousel's indexing
+   disc includes the fixed shroud's rim; the back of the left guard is missing (Daniel); the
+   cited carousel-to-spindle distance was not used as a size check (it measures within 2.1%).
+
+**The scorecard** (decision 0039), on v3's photos:
+
+| Measure (target) | `v9` (chat, v8's mesh) | `v10` (agent, higher circle) | `v11` (agent, landscape) |
+|---|---|---|---|
+| Photo match on v3's photos | 0.745, 0.804, 0.793 | 0.756, 0.751, 0.804 | 0.724, 0.734, 0.834 |
+| The head's hold | 0.0135 mm | 0.0135 mm | 0.0135 mm |
+| Control: tip while cutting | 0.014 mm | 0.014 mm | 0.014 mm |
+| Evidence: quotes found | (v8's) | 52, 2 not found | 47, 0 missing, 17 not checkable |
+| v4's faults; the patch warning | none | a patch in the work area | none; no warning (long faces 6,315 sq in against v10's 11,421, on the edges) |
+| Review | approved | rejected (the mesh) | **approved** |
+| Time; calls | (chat) | 45.5 min to submit; 101 | 49.1 min to submit; 114 |
+
+- **So** [INFERENCE]: the three fixes did what they were for: the person saw the frames and the
+  cut-outs before the mesh was made, and corrected one. The outline match again does not follow
+  the review (v11 is approved at about v10's match); the faults Daniel's check found are ones no
+  tool looks for yet (items 4 and 5 below).
+
+**Tool gaps found in the third run** (the agent's seven; the checking chat adds none, but
+confirms 4 and 5 by the check):
+1. `add_input` refuses evidence photos once the mesh is generated ("start a new run to use
+   others"); the close-ups went in as reference sources.
+2. No tool measures a section of the mesh or a face's height; the agent used scripts.
+3. `pick_video_frames` proposes by time window, not by angle round the machine, so it proposed
+   sides where a corner grid wanted corners.
+4. Nothing checks the spindle joint's sense against M03's clockwise, and the procedure does not
+   say which way.
+5. Nothing checks a stand-in's travel against the fixed mesh (the table against the guards).
+6. `preview_twin` reports a thin sheet's cut edge as a hole, and it cannot be marked as accepted.
+7. Cut shapes are a union: a cylinder cannot be limited by a box.
+
+**For v12** (after the semester): the left guard's back; the guards' clearance; the spindle's
+axis (-z); a narrower nose; a carousel disc without the shroud's rim; `carousel_to_spindle` as a
+size check.
 
 ## Beside the phases
 - **Shelved (the advisors, 2026-12-03):** the lab has not answered, so the two items below wait.

@@ -27,11 +27,21 @@ v4 25%, v10 9-36%; fires on v4 and v10 only). Daniel restarted `/mcp` after it
 (2026-12-08). **Before the third run** (Daniel's word, 2026-12-08; the video plan,
 "Before the third run"): the Isaac Sim scripts' stale callback id fixed, tool gaps 7 (a stale
 patch no longer stops `preview_twin`) and 6 (box tracks) closed; restart `/mcp` again (done). **The final report is drafted** (`docs/final-report.md`, 2026-12-08,
-the whole semester; section 6, the third run, waits), for Daniel's review. **Tool gaps 5 and 10
+the whole semester, with section 6, the third run), for Daniel's review. **Tool gaps 5 and 10
 are closed** (2026-12-08; decisions 0022 and 0024, updates, accepted by Daniel the same day):
 `inspect_geometry`'s `plan_deg` (the turn from the outline seen from above) and
-`set_scale_length`'s `span`; `/mcp` restarted (done). The advisors' weekly page for Thursday 2026-12-10 is drafted Wednesday. Next: the third agent run from his new footage, then the final report; the
-branch's PR opens after the third run (Daniel).
+`set_scale_length`'s `span`; `/mcp` restarted (done). **The third agent run is done:
+`haas/tm1@v11`, approved by Daniel** (run `2026-12-08_run-001`, transcript `5e19aa62`, his screen
+recording in the run's `screen-recording/`): from his landscape walkthrough
+(`inputs/videos/20261208_tm1_0.6x_best-run_4k60.mp4`; 30 close-ups `inputs/photos/20261208_*`),
+49.1 min to `submit_twin`, 114 MCP calls to 27 tools, no held-back file; it sent him to the job's
+page for the frames and the cut-outs before generating (he drew the hose's arc); scale by the
+cited 90 in width (his choice); dry run clean, no spec warnings. Levels 1-3 (tip 0.014 mm);
+"Smoother mesh, good detail. Missing back of left side guard". Known: the table clips both
+guards at X's ends; its spindle axis +z turns the wrong way for M03 (v3, v10 too); seven tool
+gaps (the video plan, "The third agent run (2026-12-08)"; final report, section 6). Next: the
+recording's cut, the advisors' weekly page for Thursday 2026-12-10, then the branch's PR
+(merge on Daniel's word).
 **`haas/tm1@v10`, the agent's first build from video, is done and rejected** (branch
 `feat/tm1-v10-agent-video-build`; run `2026-12-02_run-001`, transcript `015f102b`; the higher
 circle `20261119_133841.mp4`): 45.5 min to `submit_twin`, 101 MCP calls to 25 tools, no held-back

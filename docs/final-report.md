@@ -1,7 +1,7 @@
 # MoonWalkers: the semester's final report (Fall 2026)
 
-**Status: draft of 2026-12-08, for Daniel's review.** Everything but the third agent run from
-video (section 6), which waits for Daniel's new footage of the TM-1. Written by Claude Code with
+**Status: draft of 2026-12-08, for Daniel's review,** with the third agent run from video
+(section 6) added the same night, after Daniel's check and review of its twin. Written by Claude Code with
 Daniel Sweet. As in the earlier reports, each claim names its evidence: a decision record, a
 worklog, an earlier report, a run's `RUN.md` or `score/SCORE.md`, or a review in the knowledge
 base (run folders and reviews are under `data/`, which is not in the repository). Reasoning that
@@ -17,19 +17,21 @@ reports, which hold the detail:
 turns photos or a walkthrough video of a machine into a functional digital twin for Isaac Sim,
 with every fact cited and a person reviewing it. "Functional" is the advisors' word: moving parts
 on joints, and control logic that drives them.
-- **Six machines, 31 stored versions.** Every machine has a twin at level 3 (moving parts driven
+- **Six machines, 32 stored versions.** Every machine has a twin at level 3 (moving parts driven
   by their control logic in Isaac Sim) except the TH240, a second PoC machine left at level 2:
   the Haas HA5C indexer, the Grizzly T33901 drill press, the lab's igus ReBeL arm with its L20
   hand, and the lab's Haas TM-1 and VF-3 mills (section 2).
 - **From one photo to a walkthrough video.** The PoC used one photo; the drill press several;
   the lab's machines needed people to draw the cut-outs; the video plan made a 4K walkthrough
   video a source of photos, and Meta's SAM 2 carries one cut-out through the whole clip.
-  `haas/tm1@v9`, from video frames, is the best TM-1 by Daniel's review: "Best one yet for video
+  `haas/tm1@v9`, from video frames, was the best TM-1 by Daniel's review: "Best one yet for video
   and image inputs" (section 4).
-- **The agent built six twins itself,** each from a dashboard job, through the tools, without
+- **The agent built seven twins itself,** each from a dashboard job, through the tools, without
   opening our own builds of the same machine first (section 5). Its joints and programs met
-  level 3 each time it was checked; its meshes are where it falls short (v4 and v10 rejected).
-  The third run tests the fixes its last build asked for (section 6).
+  level 3 each time it was checked; its meshes are where it fell short (v4 and v10 rejected).
+  **Its third build from video, `haas/tm1@v11`, is approved** (8 December, 49 minutes, 115 calls
+  to the tools): with the fixes its last build asked for, it showed Daniel its frames and
+  cut-outs before generating, and he found "Smoother mesh, good detail" (section 6).
 - **The main limits** (section 9): the generated meshes are bumpy and guessed where no view
   shows the machine; most moving parts of the mills and the whole hand are labelled stand-ins;
   the control is cited from manuals, not observed on the real machines (the lab's answers are
@@ -54,7 +56,7 @@ Claude Code and Anthropic's tools first, and keep a person in the loop.
 | Proof of concept | 16-22 Oct | Haas HA5C (and TH240) | Can an agent make a functional twin from one photo? | Yes for one joint: levels 1-3 for the HA5C, 2 for the TH240 | [poc-report.md](poc-report.md) |
 | The drill press | 22 Oct-4 Nov | Grizzly T33901 | Several parts, sliding joints, coupled motions, a manual machine's control? | Yes: 17-19 parts, levels 1-3; the agent built v9 | [drill-press-report.md](drill-press-report.md) |
 | The lab's machines | 5-18 Nov | igus ReBeL arm with its L20 hand, Haas TM-1, Haas VF-3 | Can it be done for real machines in Dr. Li's lab, from photos? | Yes: all three at levels 1-3; the agent's TM-1 (v4) rejected for its mesh | [lab-machines-report.md](lab-machines-report.md) |
-| The video | 19 Nov-17 Dec | Haas TM-1 | Can a walkthrough video be the source, and can the agent build from it? | Yes for the source (v7, v9 approved); the agent's build from video (v10) rejected for its mesh; the third run pending | this report, sections 3-6 |
+| The video | 19 Nov-17 Dec | Haas TM-1 | Can a walkthrough video be the source, and can the agent build from it? | Yes for the source (v7, v9 approved); the agent's first build from video (v10) rejected for its mesh, its second (v11) approved | this report, sections 3-6 |
 
 Every plan ran in phases, each ending in a pull request merged on Daniel's word after his
 checks in Isaac Sim 6.2. **Daniel's 45 pull requests** (#1-#46, but #4) were merged between
@@ -71,7 +73,7 @@ the newest approved version, else the newest not rejected (decision 0015).
 | Haas TH240 | v1 | 2 (PoC) | v1 approved: "model looks ready for further refinement and testing" | v1 |
 | Grizzly T33901 drill press | v1-v11 | 3 (v8 on; the agent's v9) | v2 rejected; v11 approved | v11 |
 | igus ReBeL 6-DoF arm 02 with its L20 hand | v1-v5 | 3 for the arm (a labelled test program) and the hand | v5 approved: "Mesh needs work, many gaps and rough faces. Even so satisfactory for current Phase." | v5 |
-| Haas TM-1 | v1-v10 | 3 (v3 on) | v3, v5, v7, v9 approved; v4, v8, v10 rejected | v9 |
+| Haas TM-1 | v1-v11 | 3 (v3 on) | v3, v5, v7, v9, v11 approved; v4, v8, v10 rejected | v11 |
 | Haas VF-3 with a TR160 trunnion | v1 | 3 | v1 approved: "Satisfactory mesh generated, further optimization and refinement planned for later phases." | v1 |
 
 ## 3. The video plan: what was built
@@ -91,6 +93,7 @@ two weeks: https://claude.ai/artifact/TPQkoEC8sBVrwEX4RcRnME.
 | 2 Dec | The agent's build from video | `v10`, rejected for its mesh; eleven tool gaps | - | #46 |
 | 7-8 Dec | Three fixes (the advisors, 2026-12-03) | Frames, picks and cut-outs shown in the dashboard for review; the agent always shows its cut-outs; a warning for a large patch | 0044, 0045 | this branch |
 | 8 Dec | Before the third run (Daniel's word) | The Isaac Sim scripts no longer unhook each other; a stale patch no longer stops the preview; box tracks checked before picking; the plan's turn where the base has none; the scale's span | - | this branch |
+| 8 Dec | New footage; the third agent run | Daniel's landscape walkthrough and 30 close-ups; `v11` by the agent, approved | - | this branch |
 
 **Drawing a cut-out** (decision 0041). Before a mesh is generated, the machine is cut out of each
 photo. In the lab's busy photos the automatic tools keep signs and stools and lose shiny guards.
@@ -153,24 +156,26 @@ The TM-1 is the machine of this plan: the lab's, photographed on 2026-11-05 and 
 | `v8` | Claude Code (script), Daniel's touched-up cut-outs, stand-ins for the side guards and pendant | 1-3 | the carousel's shield cut away with the carousel | rejected: "Not bad but missing the carousel shielding" |
 | `v9` | Claude Code (script), v8 with the shield kept | 1-3 | the head at -0.0135 mm at rest; the tip within 0.014 mm while cutting | **approved: "Best one yet for video and image inputs"** |
 | `v10` | the agent, the higher circle | 1-3 for the joints and program | a patch hangs in the work area; a tall, narrow mesh; plainer stand-ins | rejected: "Mesh is noticeably weaker than previous versions." |
+| `v11` | the agent, Daniel's new landscape walkthrough (section 6) | 1-3 | the table clips both side guards at the ends of X; the spindle turns the wrong way for M03 | **approved: "Smoother mesh, good detail. Missing back of left side guard"** |
 
 ### The scorecard
 Decision 0039's measures, accepted by the advisors; the photo match on v3's own three photos for
 every version, so twins from different inputs are compared on one key (the video plan, "The
 agent's build from the higher circle (2026-12-02)").
 
-| Measure (target) | `v3` (us, photos) | `v5` (agent, photos) | `v8` (us, video) | `v9` (us, video) | `v10` (agent, video) |
-|---|---|---|---|---|---|
-| Photo match on v3's photos, IoU (none yet) | 0.751, 0.797, 0.842 | 0.750, 0.769, 0.830 | 0.745, 0.804, 0.793 | v8's mesh | 0.756, 0.751, 0.804 |
-| The head holding at rest (within 1 mm) | 0.014 mm | 0.64 mm | 0.0135 mm | 0.0135 mm | 0.0135 mm |
-| Control: the tool tip while cutting (the T33901's 0.63 mm) | 0.017 mm | 0.645 mm | 0.014 mm | 0.014 mm | 0.014 mm |
-| Evidence: quotes found on their pages (every one) | 76, 0 missing | 61, 1 on another page | v6's facts | v8's | 52 of 54 (one quote's brackets) |
-| v4's faults: pedestal, shards, holes (none) | none | a gap under the head | none | none | a patch in the work area |
-| Review | approved | approved | rejected | approved | rejected |
+| Measure (target) | `v3` (us, photos) | `v5` (agent, photos) | `v8` (us, video) | `v9` (us, video) | `v10` (agent, video) | `v11` (agent, video) |
+|---|---|---|---|---|---|---|
+| Photo match on v3's photos, IoU (none yet) | 0.751, 0.797, 0.842 | 0.750, 0.769, 0.830 | 0.745, 0.804, 0.793 | v8's mesh | 0.756, 0.751, 0.804 | 0.724, 0.734, 0.834 |
+| The head holding at rest (within 1 mm) | 0.014 mm | 0.64 mm | 0.0135 mm | 0.0135 mm | 0.0135 mm | 0.0135 mm |
+| Control: the tool tip while cutting (the T33901's 0.63 mm) | 0.017 mm | 0.645 mm | 0.014 mm | 0.014 mm | 0.014 mm | 0.014 mm |
+| Evidence: quotes found on their pages (every one) | 76, 0 missing | 61, 1 on another page | v6's facts | v8's | 52 of 54 (one quote's brackets) | 47, 0 missing (17 not checkable) |
+| v4's faults: pedestal, shards, holes (none) | none | a gap under the head | none | none | a patch in the work area | none |
+| Review | approved | approved | rejected | approved | rejected | approved |
 
-- **The photo match does not see what Daniel rejected v10 for** [INFERENCE]: it measures the
-  outline only, and v10's is as close to the photos as v8's. A person's look in Isaac Sim stays
-  the deciding check.
+- **The photo match does not see what Daniel rejected v10 for, nor what he approved v11 for**
+  [INFERENCE]: it measures the outline only. v10's is as close to the photos as v8's, and the
+  approved v11's is a little further (mean 0.764 against v10's 0.770). A person's look in Isaac
+  Sim stays the deciding check.
 - **The hold matters most for the control:** the one wrong setting in v5 moved the tool tip
   0.645 mm; every build since sets decision 0034's hold.
 
@@ -187,7 +192,7 @@ until it had submitted.
 | `haas/tm1@v4` | 18 Nov | eight photos | 38.5 min; 88 to 20 of 28 tools | 51, 0 missing, 22 not checkable | 2-3 | rejected (the mesh) |
 | `haas/tm1@v5` | 25 Nov | the same eight photos, with the cut-out tool | 54.4 min; 100 to 22 of 28 | 61, 1 on another page | 1-3 (a soft hold) | approved |
 | `haas/tm1@v10` | 2 Dec | one walkthrough video | 45.5 min; 101 to 25 of 32 | 52 of 54 | 1-3 | rejected (the mesh) |
-| the third run | (pending) | Daniel's new landscape footage | | | | |
+| `haas/tm1@v11` | 8 Dec | one landscape walkthrough video | 49.1 min; 114 to 27 of 32 (115 with `request_twin`) | 47, 0 missing | 1-3 | **approved** |
 
 - **What held every time:** no held-back file opened before submitting; both validators clean;
   the facts cited with a page or a quote; the joints and the program at level 3 when checked.
@@ -196,16 +201,74 @@ until it had submitted.
 - **What the person gives:** answers to the agent's questions (the scale, a view, the carousel's
   pockets), the review of its frames and cut-outs, and the check in Isaac Sim. In v10's run Daniel
   reviewed its frame picks without seeing them and was never shown a cut-out: the three fixes
-  answer that.
+  answer that, and in v11's run he saw both on the job's page and drew one correction himself.
 
 ## 6. The third agent run from video
-*To be written after the run.* The plan (the video plan, "Filming the TM-1 again"; the
-procedure): Daniel films the TM-1 again in landscape, from farther back. A fresh session builds
-from a dashboard job holding the clip. Measured, beside v9 and v10:
-- whether the agent proposes frames with `pick_video_frames` and sends Daniel to the job's page
-  to review them, and shows him the cut-outs there before generating;
-- the scorecard above, the patch warning, the session's time and calls;
-- Daniel's check in Isaac Sim and his review.
+**The footage** (2026-12-08; the video plan, "What came back"). Daniel filmed the TM-1 again in
+landscape (4K, 60 fps, the phone's 0.6x lens), from the back-left round the front to the
+back-right: the machine stands near a wall with other machines beside it, so a full circle was
+not possible. The whole machine is in frame for about 20-26 s of the 46.5 s clip. He also took
+30 close-ups of the parts the stand-ins draw (the carousel, the saddle, the spindle nose, the
+table, the side guards, the pendant).
+
+**The run** (run `2026-12-08_run-001`; its `RUN.md`; the agent's own summary in the worklog of
+2026-12-08). A fresh Claude Code session, given a dashboard job holding the one clip and the
+starter prompt of the video plan, built `haas/tm1@v11`. Daniel recorded the screen.
+
+| | v10 (2 Dec) | v11 (8 Dec) |
+|---|---|---|
+| Time to `submit_twin` | 45.5 min | **49.1 min** (21:07-21:56 PST; 56.0 min to the session's end) |
+| Calls to the platform's tools | 101 to 25 tools | **114 to 27 tools** before submitting (282 tool calls of every kind) |
+| Held-back files opened before submitting | none | none |
+| Frames | three close frames of the higher circle, picks reviewed unseen | three corners (16.38, 30.14 and 44.39 s), **reviewed by Daniel on the job's page** |
+| Cut-outs | never shown | SAM's box and points and four edits on one frame, carried by SAM 2 to the other two; **shown on the job's page before generating**; Daniel drew the coolant hose's arc on one |
+| Questions to Daniel | the scale, the frames | the frames, the cut-outs (twice), the scale |
+| Dry run | clean | clean at once; no spec warnings |
+| Validators (the twin, three check files, the program) | clean | clean |
+
+- **The fixes worked as meant.** The agent proposed frames with `pick_video_frames`, replaced two
+  of them with better corners from the contact sheet, and sent Daniel to "For your review" for the
+  frames and, before `generate_geometry`, for the cut-outs. No large-patch warning fired: the
+  frame's long, thin patch faces total about 6,300 sq in against v10's 11,400, on the guards' and
+  base's edges, none in the work area.
+- **The scale.** At the table's cited 47.75 in the generated guards stood closer than the table
+  travels, so the agent asked; Daniel chose the cited 90 in operating width (2002 addendum, p. 5).
+  The twin is then 13% under the cited height and 11% over the depth; the table's top stands
+  32.3 in over the floor against the layout drawing's 32.9 in.
+- **The parts.** The head, the frame (with the side guards and pendant as generated) and the
+  carousel's fixed cover are cut from the mesh; the table with its chip-guard box and end
+  shields, the saddle with its handwheel, the spindle nose and the 10-pocket carousel are labelled
+  stand-ins drawn from Daniel's close-ups. Decision 0034's hold was set.
+
+**Daniel's check in Isaac Sim** (2026-12-08; the run's `RUN.md`): at rest the head holds at
+-0.0135 mm; every axis reaches its ends within 0.003 mm at the cited 84.7 mm/s; typed targets
+are reached and Shift + drag does not move the head; O40001's tool tip stays within 0.014 mm of
+its path while cutting, every block on time within 0.01 s. **Levels 1-3 met.** Two faults:
+- **The table clips both side guards** at the ends of X: its end shields reach 0.062 m into the
+  operator's-left guard and 0.048 m into the right (measured on the meshes). The agent logged
+  only the left, and told Daniel the width's scale would clear it.
+- **The spindle turns the wrong way for M03.** Haas: "M03 turns the spindle on in a clockwise
+  direction" (2023 manual, PDF p. 104); v11's spindle axis points up, so M03 turns it
+  counter-clockwise seen from above [INFERENCE: that the clockwise is seen from above, looking
+  down the spindle]. v3 and v10 share it; v5, v8 and v9 point the axis down. The agent found it
+  itself after submitting.
+
+**Daniel's review: approved** ("Smoother mesh, good detail. Missing back of left side guard"),
+so requests now reuse v11. The photo match on v3's photos (0.724, 0.734, 0.834) is about v10's,
+so again the outline alone does not decide (section 4).
+
+**What v12 would fix** (the run's `RUN.md`): the back of the left guard; the guards' clearance;
+the spindle's axis; a narrower nose (the generated nose's size); a carousel disc without the
+shroud's rim; the cited carousel-to-spindle distance as a size check, which the agent missed
+(it measures within 2.1% on v11).
+
+**The agent's tool gaps** (its summary): (1) `add_input` refuses evidence photos once the mesh is
+generated (the close-ups went in as reference sources); (2) no tool measures a section of the mesh
+(it used scripts); (3) `pick_video_frames` proposes by time, not by angle round the machine, so
+it proposed sides where corners were wanted; (4) nothing checks the spindle's turn against M03;
+(5) nothing checks a stand-in's travel against the fixed mesh (the table against the guards);
+(6) a thin sheet's cut edge is reported as a hole and cannot be marked as accepted; (7) cut
+shapes only add, so a cylinder cannot be limited by a box.
 
 ## 7. The platform at the end of the semester
 - **The agent's tools:** 32 MCP tools (`backend/src/moonwalkers/mcp/server.py`), from 15 at the
@@ -258,7 +321,8 @@ options, sources and costs in full.
   are stand-ins where no source gives them.
 - **The photo match measures outlines only** (section 4).
 - **People stay in the loop, by design.** Daniel's checks in Isaac Sim found what no validator
-  did: v2's sinking head, v4's blown-up hand, v8's missing shield, v10's patch.
+  did: v2's sinking head, v4's blown-up hand, v8's missing shield, v10's patch, v11's table
+  through the guards.
 
 ### Known inaccuracies of the video plan's twins
 The earlier tables still stand: the HA5C's (PoC report, section 6), the T33901's (drill-press
@@ -274,6 +338,10 @@ video plan's TM-1 versions, each twin's `RUN.md` lists every warning.
 | `v5`'s hold | the arm's (10000, 200), not decision 0034's: the head 0.64 mm low; corrected in `v6` | the video plan, Phase 2 |
 | `v7` | both sides open, the table's guard floating in two pieces, no pendant | v7's `RUN.md` |
 | `v10` | a patch of 2.77 m² hanging from under the head to the table; a solid back and right side; one side guard; a plain table (no T-slots) | the video plan, v10's build; decision 0045 |
+| `v11`'s scale | by the cited 90 in operating width: height -13%, depth +11% | v11's `RUN.md` |
+| `v11`'s table | clips both side guards at the ends of X (0.062 m, 0.048 m); no T-slots; shields flat | v11's `RUN.md` |
+| `v11`'s spindle | turns the wrong way for M03 (its axis +z; also v3's and v10's); the nose the generated one's size, likely too wide | v11's `RUN.md` |
+| `v11`'s carousel | its indexing disc includes the fixed shroud's rim; the back of the left guard missing | v11's `RUN.md`; Daniel's review |
 | Frame picks | windows of time stand in for the angle round the machine; on the portrait clips no frame holds the whole machine | decision 0043, 6(c) |
 
 ## 10. Open questions and the gaps left
@@ -305,12 +373,14 @@ video plan's TM-1 versions, each twin's `RUN.md` lists every warning.
 | 11. No image library in the backend for contact sheets | open (an install, not asked) |
 
 Earlier gaps still open: the photo overlays' cameras are orthographic (the lab report's 8.3, gap
-6), and the hold check above.
+6), and the hold check above. The third run's seven gaps (section 6) are all open; the two its
+twin's check found, the spindle's sense and a stand-in's travel against the fixed mesh (gaps 4
+and 5), would have caught both of v11's faults before it was built [INFERENCE].
 
 ## 11. Next
-- The third agent run from Daniel's new footage, then section 6 of this report.
 - The advisors' page of this report, for the last meeting before the semester ends (about
   2026-12-17).
+- After the semester: `haas/tm1@v12` with v11's fixes (section 6), and the gaps above.
 
 Sources: the worklogs of 16 October to 8 December 2026 ([docs/worklog/](worklog/)), decision
 records 0001-0045, the plans and their reports named above, the tool guide, the knowledge base's
