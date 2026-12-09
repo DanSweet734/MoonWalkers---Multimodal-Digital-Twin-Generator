@@ -1,11 +1,13 @@
 # .github/workflows/auto-label.yml
 # Labels every pull request by the rules in .github/labeler.yml (actions/labeler).
-# pull_request_target runs this file as it is on the BASE branch, with a token that can label
-# PRs from forks too; it never checks out the PR's code, so the PR cannot change what runs.
+# pull_request, not pull_request_target: since 2026-12-02 GitHub blocks pull_request_target in
+# public repositories by default (decision 0040, update). The token can label PRs from this
+# repository's own branches, as the team works; PRs from forks get no labels. It never checks
+# out the PR's code.
 name: "Pull Request Labeler"
 
 on:
-  - pull_request_target
+  - pull_request
 
 jobs:
   labeler:

@@ -30,9 +30,11 @@ The labeler only adds labels; it never removes one a person added. Labels can st
 by hand, for example `ignore-for-release` to leave a PR out of the notes, or `breaking-change`.
 
 Two things to know:
-- The workflow runs on `pull_request_target`, which uses the workflow and its rules **as they are
-  on the PR's base branch**. A change to `labeler.yml` takes effect for PRs opened after it is
-  merged into `main`.
+- The workflow runs on `pull_request` (since 2026-12-08; decision 0040, update), so it uses the
+  workflow and its rules **as they are on the PR's own branch**: a change to `labeler.yml` is
+  tried on the PR that makes it. PRs from this repository's branches get labels; PRs from forks
+  get none (their token cannot write). GitHub has blocked `pull_request_target`, the first
+  trigger, in public repositories by default since 2026-12-02.
 - `changed-files-labels-limit` in `labeler.yml` is 8. If a PR would get more new labels from
   file rules than that, it gets **none** of them (the labeler's documented behaviour). Raise the
   limit when adding a file rule.
