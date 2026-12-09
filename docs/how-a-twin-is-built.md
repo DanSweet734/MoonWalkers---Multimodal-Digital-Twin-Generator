@@ -6,14 +6,16 @@ Each step names the tools it uses, with what goes into and comes out of them. Th
 and outputs.
 
 The diagrams are Mermaid, which GitHub draws on this page. Written on 2026-11-02, as built at the
-end of the drill-press plan's Phase 6 (`docs/drill-press-plan.md`). The Grizzly T33901 drill press
-and the Haas HA5C indexer are the worked examples.
+end of the drill-press plan's Phase 6 (`docs/drill-press-plan.md`), with the Grizzly T33901 drill
+press and the Haas HA5C indexer as the worked examples. Updated on 2026-12-08 for the lab's
+machines and the video plan: walkthrough videos as a source of photos, cut-outs and SAM 2 tracks,
+the person's review on the job's page, and the arm's, hand's and mills' control.
 
 ## 1. The whole path
 ```mermaid
 flowchart LR
     subgraph IN["Inputs"]
-        P["Machine photos"]
+        P["Machine photos,<br/>walkthrough videos"]
         D["Manuals, data sheets,<br/>drawings, catalogs"]
     end
     subgraph START["Who starts a job"]
@@ -22,10 +24,10 @@ flowchart LR
     end
     subgraph PLATFORM["MoonWalkers backend (Python)"]
         API["API<br/>FastAPI"]
-        MCP["MCP server<br/>28 tools"]
+        MCP["MCP server<br/>32 tools"]
         RUN[("Run folder<br/>request.json, notes, spec")]
         ROUTER["Input Router"]
-        PB["Pipeline B<br/>photos"]
+        PB["Pipeline B<br/>photos and video frames"]
         PACD["Pipelines A, C, D<br/>teammates' pipelines"]
         ORCH["Orchestrator"]
         KB[("Knowledge base<br/>results, twin versions, reviews")]
@@ -67,7 +69,7 @@ flowchart LR
 ## 2. Starting a job
 ```mermaid
 flowchart LR
-    U["A person uploads photos<br/>in the dashboard"] -->|"photos, machine name"| API["API<br/>POST a job"]
+    U["A person uploads photos<br/>or videos in the dashboard"] -->|"files, machine name"| API["API<br/>POST a job"]
     API -->|"saves photos under inputs/,<br/>writes request.json"| RUN[("Run folder<br/>data/machines/&lt;machine&gt;/runs/&lt;run&gt;/")]
     A["Claude Code"] -->|"start_run, add_input"| MCP["MCP server"]
     MCP -->|"request.json"| RUN
@@ -75,10 +77,35 @@ flowchart LR
     MCP -->|"open jobs, and what each needs next"| A
     API -->|"stored twin? reuse it at once"| KB[("Knowledge base")]
 ```
-- **In:** photos, each with the side it shows in the operator's words (decision 0022), and the
-  machine's maker and model.
+- **In:** photos, each with the side it shows in the operator's words (decision 0022), or
+  walkthrough videos (MP4 or MOV, decision 0042), and the machine's maker and model.
 - **Out:** a run folder, the job. The API never runs the generator; the agent continues the job
   (decision 0014).
+
+### From a walkthrough video to photos, and the person's review
+```mermaid
+flowchart LR
+    V["Walkthrough video"] -->|"preview_video_frames<br/>ffmpeg"| SHEET["Contact sheet<br/>times and sharpness"]
+    SHEET -->|"add_video_frame"| F1["One frame filed as a photo<br/>citing the video and time"]
+    F1 -->|"preview_cutouts, set_photo<br/>SAM, or edits drawn"| CUT["Its finished cut-out"]
+    CUT -->|"track_video_frames<br/>SAM 2.1"| TRACK["The machine's mask<br/>on every frame"]
+    TRACK -->|"pick_video_frames"| PICKS["Proposed frames<br/>least of the machine off frame"]
+    PICKS -->|"add_video_frame"| PHOTOS["The views, as photos<br/>with tracked cut-outs"]
+    SHEET --> PAGE["The job's page in the dashboard<br/>For your review"]
+    PICKS --> PAGE
+    TRACK --> PAGE
+    PHOTOS --> PAGE
+    PAGE -->|"the person checks frames<br/>and cut-outs, or draws one"| PHOTOS
+```
+- **In:** a video of the machine, filmed round it (`docs/video-plan.md`, "Filming the TM-1
+  again").
+- **Out:** three or four frames as machine photos, each citing the video and its time, with the
+  machine cut out of each. The person sees every frame sheet, proposed frame, track and cut-out
+  on the job's page before the mesh is generated (decision 0044); the agent cannot show its own
+  files.
+- **Example:** `haas/tm1@v10` came from one circle round the TM-1: the agent finished one
+  frame's cut-out, SAM 2 carried it to the other two frames the generator saw, and each of those
+  took one edit (`docs/video-plan.md`, "The agent's build from the higher circle").
 
 ## 3. Reading the documents: cited notes
 ```mermaid
@@ -100,12 +127,13 @@ flowchart LR
 ## 4. Photos to a mesh, and the mesh to parts (Pipeline B)
 ```mermaid
 flowchart TB
-    PH["Machine photos<br/>1 to 4, with their views"] -->|"photos.py: which photo<br/>feeds which slot"| GEN["Hunyuan3D-2mv<br/>own Python environment, GPU"]
+    PH["Machine photos<br/>1 to 4, with their views"] -->|"cut-outs: SAM, a crop box,<br/>a drawn mask or a track"| CO["The machine alone<br/>in each photo"]
+    CO -->|"photos.py: which photo<br/>feeds which slot"| GEN["Hunyuan3D-2mv<br/>own Python environment, GPU"]
     GEN -->|"mesh.glb, about 1 min"| MESH["Generated mesh"]
     MESH -->|"inspect_geometry,<br/>fit_circles"| INS["Orientation, sizes,<br/>round parts' axes, PNG views"]
     INS --> SPEC["geometry_spec.json<br/>cited cuts, parts, stand-ins,<br/>joints, scale"]
     A["Claude Code"] -->|"set_spec_frame, set_cut_list,<br/>set_spec_part, set_spec_joint,<br/>set_scale_length, set_size_checks"| SPEC
-    SPEC -->|"preview_twin"| PREV["Parts drawn in colour<br/>and over each photo"]
+    SPEC -->|"preview_twin"| PREV["Parts drawn in colour<br/>and over each photo;<br/>holes, mesh faults,<br/>spec warnings"]
     PREV -->|"look, then fix the spec"| A
     SPEC --> CUT["part_cuts + stand_ins<br/>trimesh, numpy"]
     MESH --> CUT
@@ -117,6 +145,9 @@ flowchart TB
   another), and size checks against every cited length.
 - **Example:** `grizzly/t33901@v8` has 17 parts (11 stand-ins) and 16 joints (9 fixed). It is
   scaled by the cited 39 in height, and checked against 6 more cited lengths.
+- **Warnings before building** (decisions 0041 and 0045): a slab under the twin, loose pieces in
+  a stand-in's way, no size checks, and a large patch, the faults `haas/tm1@v4` and `@v10` were
+  rejected for.
 
 ## 5. Building, exporting and validating
 ```mermaid
@@ -155,14 +186,24 @@ flowchart LR
         BEH["Switch, speed table,<br/>operator's commands"] --> CTL["Controller<br/>same code in Isaac Sim and tests"]
         CTL --> CF["controls.usdc, run_controls.py,<br/>trajectory per scenario, PROGRAM.md"]
     end
+    subgraph LAB["The lab's machines: their makers' own programs"]
+        LP["iRC XML (the arm), LinkerBot SDK calls (the hand),<br/>Haas G and M codes (the TM-1, the VF-3)"] --> LR["Readers and planners<br/>control/irc.py, linkerhand.py, haas_gcode.py"]
+        LR --> LF["program.usdc, run_program.py,<br/>trajectory.json, PROGRAM.md"]
+    end
     PF --> SIM["Isaac Sim<br/>Script Editor"]
     CF --> SIM
+    LF --> SIM
     SIM -->|"Property panel:<br/>key, paddle, speed, pull,<br/>Cycle Start"| SIM
 ```
 - **In:** control behaviours cited from the manual (decisions 0016, 0025, 0026).
 - **Out:** a twin that the machine's own control drives on every physics step: the HA5C's indexing
   programs, and the T33901's keyed switch, twelve speeds and drilling stroke. The T33901's controls
   can be operated live in the Property panel.
+- **The lab's machines** (decisions 0033, 0035, 0036, 0038): a program in igus Robot Control's
+  XML moves the ReBeL arm, LinkerBot's SDK calls close and open the L20 hand, and Haas's own
+  example programs cut on the TM-1 and on the VF-3's trunnion, with a stand-in tool touched off on
+  the twin. `control compare` measures the tool tip: within 0.014 mm of O40001's path on the
+  TM-1's v9.
 
 ## 7. Checking in Isaac Sim, measuring, and reviewing
 ```mermaid
@@ -190,9 +231,13 @@ flowchart TB
     S0["check_knowledge_base"] --> S1{"stored twin<br/>and no rebuild?"}
     S1 -->|"yes"| RT["request_twin"]
     S1 -->|"no"| SR["start_run, or list_jobs<br/>for a dashboard job"]
-    SR --> AI["add_input<br/>each photo with its view"]
-    AI --> PC["preview_cutouts; set_photo<br/>to correct a view or a cut-out"]
-    PC --> RS["add_reference_source"]
+    SR --> AI["add_input<br/>each photo with its view,<br/>or a walkthrough video"]
+    AI --> VID{"a video?"}
+    VID -->|"yes"| VF["preview_video_frames,<br/>add_video_frame,<br/>track_video_frames,<br/>pick_video_frames"]
+    VID -->|"no"| PC
+    VF --> PC["preview_cutouts; set_photo<br/>to correct a view or a cut-out"]
+    PC --> RV["the person reviews frames<br/>and cut-outs on the job's page"]
+    RV --> RS["add_reference_source"]
     RS --> ID["identify_machine, add_fact,<br/>add_control, add_issue,<br/>correct_issue"]
     ID --> GG["generate_geometry"]
     GG --> IG["inspect_geometry, fit_circles"]
@@ -205,4 +250,4 @@ flowchart TB
     DR --> ST["submit_twin"]
 ```
 The procedure the agent follows is `docs/agent-procedure.md`. Each tool's inputs and outputs are
-in the [tool guide](tool-guide.md#the-agents-27-mcp-tools).
+in the [tool guide](tool-guide.md#the-agents-32-mcp-tools).

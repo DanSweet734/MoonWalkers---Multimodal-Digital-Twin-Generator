@@ -624,6 +624,8 @@ async def test_several_photos_with_their_views_through_the_tools(setup, photo_ru
         inspected = await ok(client, "inspect_geometry", run=run, up="+y", front="+z", yaw_deg=0.0)
         assert inspected["yaw_deg"] == 0.0
         assert abs(abs(inspected["footprint_deg"]) - 90.0) < 1.0  # the indexer is square
+        assert abs(inspected["plan_deg"]) < 1.0  # its outline too (the video plan, tool gap 5)
+        assert inspected["plan_area_smallest"] <= inspected["plan_area_now"]
         jobs = await ok(client, "list_jobs")
         assert jobs["jobs"][0]["photos"] == 2
         await ok(
@@ -724,6 +726,9 @@ async def test_a_photo_is_corrected_and_its_cutout_previewed_before_generating(
         preview = await ok(client, "preview_cutouts", run=run)
         assert preview["photos"] == ["src-a: auto, 25.0% kept", "src-b: sam, 25.0% kept"]
         assert preview["sheet"].endswith("sheet.png")
+        assert preview["review_page"].endswith(
+            "/#/jobs/" + run.removeprefix("machines/").replace("/runs/", "/")
+        )
         assert set(generator.cut_requests[0].cutouts) == {"src-b"}
 
         # decision 0041: polygons and lines drawn on top of the automatic cut-out
@@ -910,6 +915,22 @@ async def test_a_spec_of_several_parts_is_set_piece_by_piece(drill_press_server,
         assert "add_fact" in await fails(
             client, "set_scale_length", run=run, fact="nothing", how="?", measured_model_units=1
         )
+        # What the cited height spans (the video plan, tool gap 10): the whole extent, then a span.
+        status = await ok(
+            client, "set_scale_length", run=run, fact="overall_height", how="the height"
+        )
+        assert "whole extent along z" in status["scale_measured"]
+        assert "base_z is unset" in status["scale_measured"]
+        status = await ok(
+            client, "set_scale_length", run=run, fact="overall_height", how="above a foot",
+            span=[0.05, dp.OVERALL_HEIGHT],
+        )  # fmt: skip
+        assert "the span you gave, z +0.050" in status["scale_measured"]
+        assert "below" in status["scale_measured"] and status["complete"]
+        assert "a span measures only" in await fails(
+            client, "set_scale_length", run=run, fact="column_diameter", how="?", span=[0, 1]
+        )
+        await ok(client, "set_scale_length", run=run, fact="overall_height", how="the height")
         assert "single spindle" in await fails(
             client,
             "add_joint",
@@ -987,6 +1008,18 @@ async def test_an_agent_builds_a_twin_of_several_parts_through_the_tools(
         preview = (await ok(client, "preview_twin", run=run))["result"]
         assert preview["holes"] == []
         assert any(i["message"].startswith("Patched") for i in preview["issues"])
+        # a patch that finds no hole (a cut moved) is left out of the preview with an error,
+        # and the preview still shows the twin (the agent's gap 4 of 2026-12-02)
+        frame = next(p for p in spec["parts"] if p["part_id"] == "frame")
+        patched = [{"near": h["centre"], "note": "under the table"} for h in holes]
+        patched = [p for p, h in zip(patched, holes, strict=True) if h["part"] == "frame"]
+        stale = {"near": [9.0, 9.0, 9.0], "note": "a hole that moved"}
+        await ok(client, "set_spec_part", run=run, part=dict(frame, patches=[stale, *patched]))
+        preview = (await ok(client, "preview_twin", run=run))["result"]
+        assert {p["part_id"] for p in preview["parts"]} >= {"frame", "table"}
+        errors = [i for i in preview["issues"] if i["severity"] == "error"]
+        assert [i["ref"] for i in errors] == ["frame.patches[0]"]
+        await ok(client, "set_spec_part", run=run, part=dict(frame, patches=patched))
         # it stands on its own base, keeps no shards and has a size check (decision 0041)
         assert not [i for i in preview["issues"] if "the lab report's gap" in i["message"]]
         submitted = await ok(client, "submit_twin", run=run)

@@ -653,8 +653,9 @@ path that exists. **Proposed shape** (a decision record, 0042):
   - `API = "omni.physx"` is not the fix: it starts the runner's clock one step from the
     recorder's (0.142 mm against the plan at the feed).
   - **The fix** is to keep the stage's id with the handle and skip deregistering when the stage
-    has changed. It is small, and not yet built: Daniel decides where it goes. Until then,
-    after opening another file, run the runner and the recorder twice before Play.
+    has changed. Built on 2026-12-08 ("Before the third run", below); program folders written
+    before then keep the old scripts, so for those, after opening another file, run the runner
+    and the recorder twice before Play, or restart Isaac Sim.
 
 #### What Phase 3 should know before designing
 - **The photo match needs one key** (Phase 2's tool gap 8). `score.photo_scores` fits a twin to
@@ -1188,17 +1189,483 @@ checking chat's):
    how far it is from flat.
 4. **`inspect_geometry`'s views render as speckle** on a 40000-face mesh (agent's gap 1).
 5. **`footprint_deg` is null** when the lowest band is a foot under the body, and no tool scans
-   yaw by plan area (agent's gap 2).
+   yaw by plan area (agent's gap 2). Closed 2026-12-08 ("Before the third run", item 5).
 6. **A track from a SAM box alone lost the machine** on the portrait clip; from a finished mask it
    held (agent's gap 3).
 7. **`preview_twin` stops when one patch no longer finds its hole** (agent's gap 4).
 8. **No tool renders a document's page** (agent's gap 5).
 9. **Stand-in solids repeat only in a line** (agent's gap 6; ten pockets typed by hand).
 10. **`set_scale_length` cannot leave out a foot or say what the cited height spans** (agent's
-    gap 7).
+    gap 7). Closed 2026-12-08 ("Before the third run", item 6).
 11. **No image library in the backend environment** for its own contact sheets (agent's gap 8).
 
+### The advisors' answers (meeting of 2026-12-03)
+Asked on their page (https://claude.ai/artifact/TPQkoEC8sBVrwEX4RcRnME, section 10); Daniel's
+report of the meeting:
+1. **The last two weeks: the proposed plan is accepted.** In order: the three fixes (frames and
+   cut-outs shown in the dashboard for review; a warning for a large, uneven patch; the agent
+   always shows the person its cut-outs), then a third agent run from video, then the final
+   report before the semester ends (about 2026-12-17).
+2. **Filming:** Daniel films the TM-1 again at the lab ("tomorrow", from his message after the
+   meeting), following the instructions below.
+3. **The lab's answers** (the arm's iRC program, the VF-3's Settings 78 and 30 and the +A and +B
+   jog, the TM-1's jog): still no response from the lab; the advisors said to **shelve them for
+   now**. Decision 0033's labelled test program stays the arm's level 3; the VF-3's +A and +B
+   stay stand-ins.
+
+PR #46 (v10's record and the advisors' page) was merged on Daniel's word after a check of
+Ava's PR #47 on main: it touched another README row, `example.env`, her worklog and new files in
+`pipelines/a/`, none of ours; the merged branch passed the quick tests (974 passed). Her new
+modules carry ruff findings and import packages not in `pyproject.toml` (pdfplumber, bs4,
+neo4j, ollama, paddleocr); `pipelines/a/__init__.py` does not import them, so nothing else is
+affected. Reported to Daniel, left to her (her pipeline).
+
+### Fix 1: the frames and cut-outs on the job's page (2026-12-07)
+Tool gaps 1 and 2 (above): the person was asked to review frames and cut-outs they could not see.
+[Decision 0044](decisions/0044-showing-the-person-what-they-review.md) (proposed):
+- **The API:** a job's `review` lists, for each video, its contact sheet, its proposed frames and
+  its tracks (the newest first, with how each was prompted), then the cut-out sheet, each with
+  when it was last written (`workspace/files.py`, `run_review`).
+- **The dashboard:** a section "For your review" above the photos, grouped by video, with what to
+  check on each. Each photo the last preview showed is drawn with what its cut-out leaves out
+  greyed (`components/media.tsx`, `lib/review.ts`).
+- **The images:** a several-part preview's `parts.png`, `cuts.png` and the parts over each fed
+  photo are now listed too.
+- **Tried on v10's run** (headless Edge, the real data, read-only): the frame sheet, tracks 2 and
+  1 ("from the cut-out of src-frame-59b596825caf (9.05 s); 1805 frames tracked", "from a SAM box
+  at 14.05 s"), the cut-out sheet, and the three fed frames greyed outside the machine. v10's
+  picks were never written to the run (no `frames/<video>_picks.png`), so none is listed.
+- **Tests:** backend `test_workspace_files.py` and `test_api.py`; dashboard `review.test.ts`.
+- **Next:** fix 3 (the agent's procedure points the person to "For your review" and always shows
+  the cut-outs), then fix 2 (the patch warning).
+
+### Fix 3: the person always sees what they review (2026-12-08)
+Decision 0044, accepted by Daniel on 2026-12-08 ("decision record 0044 looks good"), with its
+update. **His request on the page:** "consider visually showing which of the frames the AI chose
+so the user can make it even easier to choose."
+- **The proposed frames one by one:** `pick_video_frames` writes each pick's own image and a
+  record (`frames/<video>_picks.json`). The job's page shows them as cards numbered as the agent
+  names them, each marked "✓ Taken as a photo: <view>" or "Not taken" (`proposed_frames`,
+  matched by the frame's `pts`).
+- **`review_page`** in the answers of `preview_cutouts`, `preview_video_frames`,
+  `track_video_frames` and `pick_video_frames`: the job's page in the dashboard.
+- **The procedure** (step 2 item 3, step 5) and the MCP server's instructions:
+  - the person cannot see the agent's files;
+  - picks come from `pick_video_frames` and are named by number on the page;
+  - the agent always asks the person to look at the cut-outs there before `generate_geometry`.
+- **Tried** on a scratch copy of v10's run with the clip (`data/scratch/2026-12-08_picks-try/`):
+  four picks in 4.8 s (4.40, 15.05, 20.78, 29.06 s; none holds the whole machine), and pick 3,
+  taken as a photo, marked on its card.
+- **Not built:** a gate on `generate_geometry` until the person confirms in the dashboard; the
+  third agent run tests the procedure first.
+- **Restart the MCP server (`/mcp`)** before the third agent run.
+- **Next:** fix 2, the warning for a large, uneven patch.
+
+### Fix 2: a warning for a large patch (2026-12-08)
+Tool gap 3 (above): v10's patch across the column's front hung in the work area, and nothing
+warned. [Decision 0045](decisions/0045-warning-of-a-large-patch.md) (accepted by Daniel, 2026-12-08):
+- **The warning:** `spec_warnings.patch_warnings` warns when a patch's fan is over 5% of the
+  twin's largest extent squared. The message gives the hole's span, the fan's area and how far
+  its edge is from flat. It shows in `preview_twin`'s issues and `dry_run_twin`'s
+  `spec_warnings`, and never changes `clean`.
+- **Measured on every stored several-part run** (`data/scratch/2026-12-08_patch-measure/`):
+  - the largest patch of any twin not rejected for its mesh is 3.7% (`haas/tm1@v3`, 0.217 m2);
+  - v4's is 25% (1.43 m2), and v10's are 36%, 14% and 9% (2.77, 1.05, 0.66 m2; the 2.77 m2 fan's
+    edge is 0.42 m from flat);
+  - the warning fires on v4 (one) and v10 (three) and nowhere else.
+- **The procedure** (step 8) names its fixes: cut less, a stand-in, or an issue saying why.
+- **Daniel (2026-12-08):** he restarted the MCP server, agreed with leaving out the gate on
+  `generate_geometry` (fix 3), and wants to see whether the agent follows the new instructions
+  in the third run.
+- **Daniel (2026-12-08, after):** decision 0045 accepted; he restarted the MCP server again;
+  the branch's pull request opens after the third run.
+- **Next:** the third agent run, from Daniel's new footage when he has filmed it.
+
+### Before the third run (2026-12-08)
+Daniel's word (2026-12-08): three small fixes while the footage waits, then a draft of the final
+report, and tool gaps 5 and 10 if time allows.
+1. **The runner's stale callback id** (Phase 3's "Why the runner sometimes does not start"):
+   `isaac_runner.py`, `isaac_controls.py` and `usd/isaac_recorder.py` keep the stage's id
+   (`omni.usd.get_context().get_stage_id()`) with their callback's, and `stop()` deregisters it
+   only on the same stage. Opening a file, even the same one again, gives a new stage id and has
+   already cleared the callback.
+   - **Headless trial** (`data/scratch/2026-12-08_stale-callback/trial.py`, Isaac Sim 6.2): open
+     one program folder's file, run the runner and the recorder, open another, run them again.
+     With the old scripts, recorder then runner: the runner removed the recorder's callback (id
+     2, now the recorder's). With the fixed scripts both stayed hooked, in either order and after
+     reopening the same file.
+   - Program folders written before 2026-12-08 keep the old scripts (they are copied at build
+     time): for those, restart Isaac Sim or run both scripts twice. Daniel's own check stays the
+     acceptance.
+2. **Tool gap 7: `preview_twin` stops when one patch no longer finds its hole.** The preview
+   (`inspection.placeable_patches`) now leaves such a patch out, with an error on
+   `<part>.patches[n]` that says so, and shows the twin with that hole open and listed under
+   `holes` with its centre. Only the preview is lenient: a dry run and `submit_twin` still refuse
+   the spec. The procedure's table of errors says what to do. Tested on a synthetic box and
+   through the MCP tools (the drill-press test, a stale patch at (9, 9, 9)).
+3. **Tool gap 6: a track from a SAM box alone lost the machine.** The procedure (step 2's
+   picking and step 5's tracking) now says to open a box track's sheet before picking from
+   it, and, where it lost the machine, to file one frame, finish its cut-out, and track again
+   with `prompt="mask"`. No code: the tools already track from a mask.
+4. **The final report's draft** ([docs/final-report.md](final-report.md), 2026-12-08): the
+   whole semester (every twin, the agent's builds, the scorecard, the limits and the gaps left),
+   with the video plan in detail; its section 6 waits for the third run.
+5. **Tool gap 5: the turn where the base has no long axis.** `inspect_geometry` now also gives
+   `plan_deg`, the further turn that makes the mesh's outline seen from above smallest
+   (`mesh_tools.plan_turn`), and a warning names it when `footprint_deg` is None.
+   [Decision 0022](decisions/0022-several-photos-per-run.md), update, accepted by Daniel (2026-12-08).
+   - **Tried on every stored mesh** (`data/scratch/2026-12-08_plan-turn/`): on v10's, 31.5° (the
+     agent's script found 30-36° and it chose 33°); elsewhere within 0-4.6° of the chosen turn,
+     but 9.3° on v4. The footprint stays first where it has a long axis.
+6. **Tool gap 10: what the cited height spans.** `set_scale_length` takes `span`, the two ends
+   an overall length covers along its axis (from `base_z` to the top, say), and its answer's
+   `scale_measured` says what was measured and what the mesh reaches beyond it. Specs without a
+   span measure as before. [Decision 0024](decisions/0024-drill-press-facts-and-scale.md),
+   update, accepted by Daniel (2026-12-08).
+7. **Restart the MCP server (`/mcp`)** before the third run: both change the tools' answers
+   (done by Daniel, 2026-12-08).
+
+### Filming the TM-1 again (for the third agent run)
+What the last clips taught, and so what to film [INFERENCE unless cited]:
+- Both 2026-11-19 circles are portrait 4K at about 60 fps, and on neither does any frame hold the
+  whole machine (`pick_video_frames`' first rule found none; "Close frames", above). The higher,
+  closer circle gave v10's tall, narrow mesh; the chest-height circle gave v7-v9.
+- The TM-1 is 90 in wide, 64 in deep and 109 in high (Haas's operating dimensions,
+  `pipelines/b/haas_tm1.reference.json`, keys `overall_*`). Seen across a corner it is about
+  110 in (2.8 m) wide [INFERENCE: the diagonal of 90 by 64 in]. To hold 2.8 m high or wide with
+  some margin, a phone's main (1x) lens needs about 3.5-4 m from the machine's middle in either
+  orientation [INFERENCE: a 24 mm-equivalent lens, about 74 by 45 degrees in 16:9]. The 0.6x lens
+  fits from closer, with more bending at the edges.
+- The overlay cameras are orthographic (`photo_marks.Camera`), and the generator was trained on
+  rendered views [INFERENCE]: a view from farther away, with less perspective, suits both.
+- One clip of 30.1 s was 272.8 MB (about 9 MB/s); the upload takes 1 GiB a video
+  (`api/context.py`, `MAX_VIDEO_BYTES`) and four videos a job (`api/jobs.py`, `MAX_VIDEOS`), so
+  a clip at 4K 60 fps should stay under about 100 s.
+
+The instructions given to Daniel (2026-12-07):
+1. **Before filming:** ask the lab before moving anything. The caution panel by the pendant and
+   any stool or sign in front of the machine: if they may be moved aside for the filming, ask
+   whoever is responsible; otherwise film round them. Do not operate the machine.
+2. **Camera:** landscape; 4K at 60 fps as before; the 1x lens; zoom fixed for the whole clip;
+   stabilisation on; lock focus and exposure on the machine (press and hold on it) before
+   starting.
+3. **Clip 1, the main circle:** chest height, as far back as the room allows, so the whole
+   machine, from the floor to the top of the carousel and hoses and from the guard's end to the
+   pendant, fits with a hand's width of margin all round (about 3.5-4 m from its middle). A slow
+   full circle, the machine in the middle of the frame, pausing 3 s at each corner and each side
+   (eight stops); 60-90 s in all. Where the room stops you stepping back, keep walking at the
+   distance you have; do not move in closer.
+4. **Clip 2, only if clip 1 was cut off somewhere:** the same circle with the 0.6x lens from where
+   the room allowed.
+5. **Stills at the eight stops** of clip 1, from the same places (cheap insurance: v3 was built
+   from three corner photos).
+6. **Details, close, as evidence** (stills or short clips, not fed to the generator): the
+   carousel and its white shield; the table from above with its T-slots and anything bolted on;
+   the saddle and its handwheels; the spindle nose; the pendant; each side guard. v10's stand-ins
+   for these were plainer than v9's.
+7. **Filing:** upload clip 1 (and 2) in a new dashboard job, or hand over the files to be filed
+   under `inputs/videos/` with `SOURCES.md` rows and SHA-256 sums. A nameplate in a shot stays in
+   `data/`; its serial never goes in a commit.
+
+**What came back (2026-12-08):** Daniel filmed the TM-1 on 2026-12-08 and handed over the files
+(filed under `inputs/videos/` and `inputs/photos/`, `20261208_*`, with their `SOURCES.md` rows,
+every SHA-256 checked against the original). His notes: the machine stands close to the wall and
+other machines, so no full circle was possible, and at 1.0x the whole machine fitted in frame for
+only a few steps at the front; the lab was cluttered, and chips cover the table.
+- **`20261208_tm1_0.6x_best-run_4k60.mp4`** (his best, after moving things aside; the 0.6x
+  lens, Daniel): 46.5 s, landscape
+  3840 x 2160 at 60 fps, from the back-left round the front to the back-right. The whole machine
+  is in frame at about 20-26 s, which no frame of either 2026-11-19 clip managed. A finger shows at
+  the left edge at about 26-34 s. Daniel confirmed the 0.6x (ultra-wide) lens; its file and his
+  original are renamed to say so.
+- **`20261208_tm1_0.6x_before-moved-stuff_4k60.mp4`**: the same path before things were moved;
+  the SME sign stands in front of the operator-right side and back.
+- **`20261208_tm1_1.0x_trial_1080p60.mp4`**: 6.6 s at 1920 x 1080 (its original's name said 4K;
+  renamed on Daniel's word),
+  the front square on from a distance.
+- **30 close-ups** (the 23 mm main camera): the carousel from six sides, both side guards, the
+  pendant from six sides, the saddle and its handwheels, the spindle nose, the table with its two
+  vises. No still from the eight stops of instruction 5; the video's frames stand in.
+- Contact sheets in `data/scratch/2026-12-08_new-footage/`.
+
+### The third agent run (`haas/tm1@v11`, planned 2026-12-08)
+The advisors' second item of the last two weeks (meeting of 2026-12-03). It tests the three
+fixes and the pre-run fixes on footage filmed for them. On this branch
+(`feat/video-plan-final-fixes`); its pull request opens after the run (Daniel, 2026-12-08).
+
+#### What is different from v10's run, and what stays
+- **The same:** a fresh Claude Code session through the MCP tools, recorded by Daniel; a
+  dashboard job with "Build a new version" ticked and one video; the Haas documents; the
+  held-back files; level 3 by Haas's O40001; one cut-out made right, then tracked; Daniel's
+  answers to the likely questions; the Isaac Sim checks (sections 11 and 12).
+- **Different:**
+  - the footage: landscape, with the whole machine in frame at the front (the best run);
+  - the person sees what they review (decision 0044): the frame sheet, the proposed frames one by
+    one, the tracks and the cut-outs on the job's page, which the agent names (`review_page`), and
+    the agent always asks about the cut-outs before `generate_geometry`;
+  - the large-patch warning (decision 0045); the preview that survives a stale patch; box tracks
+    checked before picking; `inspect_geometry`'s `plan_deg`; `set_scale_length`'s `span`;
+  - Daniel's 30 close-ups, which the agent may add as evidence for its stand-ins (v10's were
+    plainer than v9's);
+  - held back as well: v10's run and `docs/final-report.md`.
+- **The new version** will be `haas/tm1@v11`. `request_twin` after its submission should still
+  answer v9 (approved; v11 not reviewed).
+
+#### Limits of the test [INFERENCE]
+- **CLAUDE.md**, which every session loads, describes v7-v10 and v10's faults (the patch in the
+  work area, the tall mesh, the plain stand-ins). The agent starts knowing what to avoid; named
+  in the report as a limit, as for v4, v5 and v10.
+- **The procedure and the decision records** name v10's numbers (its turn, its patch's area):
+  the tools' documentation, which the agent may read.
+- **No reference masks** for these frames: the cut-outs are judged by eye on the job's page and by
+  the mesh's match to v3's photos (the scorer's `--photos`).
+- **The 0.6x lens** (Daniel) bends straight edges near the frame's sides; the overlays' cameras are
+  orthographic, so the photo overlays and IoU may read a little worse for it.
+
+#### Daniel's run-sheet
+Two Claude Code sessions: **the agent** (a fresh one, recorded) and **the checking chat** (this
+one). Keep them apart.
+1. **Before recording.** On `feat/video-plan-final-fixes`, pulled. In `dashboard/`:
+   `npm run build`. In `backend/`, PowerShell: `$env:MOONWALKERS_GEN_ROOT = "C:\mw-gen"`, then
+   `uv run python -m moonwalkers.api`; open http://127.0.0.1:8000/.
+2. **The job, in the dashboard:** manufacturer `Haas Automation`, model `TM-1`, **"Build a new
+   version" ticked**; the one video
+   `data/machines/haas-tm1/inputs/videos/20261208_tm1_0.6x_best-run_4k60.mp4` (420.8 MB; the upload
+   finds it by its SHA-256 and keeps one copy). Origin: "Filmed by Daniel Sweet in Dr. Li's lab,
+   CSUN, 2026-12-08; 0.6x lens; from the back-left round the front to the back-right (no full
+   circle: the wall and other machines); the team's own video; internal research only; may show serial
+   numbers, keep out of commits." Start the job; **draw nothing yet.** Tell the checking chat,
+   which reads the job's `request.json` before the agent starts.
+3. **Record** the whole session for the semester's presentation and report (Daniel, 2026-12-08);
+   "Recording the run" below.
+4. **The agent:** a new Claude Code session at the repository's root; paste the prompt below;
+   allow its tool calls as they come.
+5. **Its questions** are yours to answer; each goes in the report as human help. Likely ones:
+   - *Its frame picks:* open the job's page, "For your review": check each proposed frame is the
+     view it names and holds the machine whole where the clip allows; "Confirmed", or which.
+   - *Its cut-outs (now always asked):* look at the cut-out sheet and the greyed photos; anything
+     of another machine, the sign or the floor kept, or the machine's edge lost: say which, or
+     draw it ("Edit the cut-out", save and preview, time it), then "Drawn and saved".
+   - *Which length scales the twin:* "Your call: cite it, say what it spans, and log the
+     disagreement" (v10: "Height 109 in").
+   - *The carousel's pockets:* "10 pockets". *A side guard or the pendant:* "Your call; the
+     close-ups show them".
+   - *A spec warning it cannot clear:* "Your call: fix it, or say why in an issue."
+6. **After its submission** it reports the reuse check, its comparison and a worklog summary,
+   and commits nothing. Stop the recording.
+7. **Isaac Sim** on the agent's run (the checking chat gives the files): level 1 by eye on
+   `twin.usdc`; level 2 as section 11; level 3 as section 12 (its program folder has the fixed
+   scripts, so no restart is needed between files).
+8. **Review in the dashboard:** yours alone, once the checks are in.
+
+#### Recording the run (for the semester's presentation and report)
+Daniel wants the run's date, time, tool-call count, result and a screen recording (2026-12-08).
+The checking chat measures the first four from the session's transcript and the run folder; the
+recording is his. [INFERENCE throughout: what makes a recording usable later.]
+- **The tool:** the Snipping Tool's screen recording (Win+Shift+R, or Snipping Tool, Record),
+  drawn over the whole screen. Not the Game Bar (Win+Alt+R): it records one app's window, and the
+  run moves between VS Code and the browser. Nothing to install. **Make a 10 s test first** and
+  play it back: the picture is sharp, the clock shows, and the file saves. Check a few GB free
+  on the drive it saves to.
+- **The screen, set once for the whole run:**
+  - VS Code with the agent's session on one half and the browser with the job's page on the
+    other (Win+Left, Win+Right), so the agent and what you review show together;
+  - the taskbar clock visible (it dates and times the video);
+  - text large enough to read on a projector: Ctrl+= in VS Code two or three times, and the
+    same in the browser.
+- **Private things off the screen:** Do Not Disturb on (no notifications); email, chat and other
+  browser tabs closed; never open `.env`, a token or the nameplate photo while recording.
+- **Start** before the job: record the dashboard's upload of the best run (step 2) if you like,
+  or start just before pasting the prompt. Note the clock time at the start.
+- **While it builds:** keep recording through the waits (generation about a minute, tracking
+  about 90 s, dry runs); they are cut later. When the agent asks you something, open the job's
+  page, "For your review", on screen before you answer: that moment shows the fixes at work. If
+  you draw a cut-out, draw it on screen. If the recording stops, start a new part at once and
+  note the time.
+- **End** after the agent's last summary: show the twin's page in the dashboard (`haas/tm1@v11`,
+  needs review), then stop. Note the time.
+- **Afterwards:** save the recording (or its parts) to
+  `data/machines/haas-tm1/runs/<the run>/screen-recording/` (gitignored; the run folder is the
+  job's) and tell the checking chat. A shorter cut for the presentation (the key moments at
+  speed, with the clock) can be made with ffmpeg, already on the PATH, if asked.
+- **Isaac Sim (step 7):** recording the twin's checks the same way gives the presentation the
+  machine moving and O40001 cutting.
+
+**What the checking chat hands Daniel after the run** (for the presentation and the report):
+the date; the session's start and end, and the time to `submit_twin`; the MCP tool calls in all
+and by tool; the questions it asked and his answers (frame picks, cut-outs, scale); what it
+built (parts, stand-ins, joints, program); both validators; the spec warnings and what it did
+with them; his Isaac Sim levels; the scorecard beside v3, v5, v8, v9 and v10; his review; and
+the moments in the recording worth showing, with their times.
+
+#### The agent's starter prompt
+```text
+Use the MoonWalkers MCP tools to build a new version of the Haas TM-1 twin, with a program it
+runs, for the open dashboard job (list_jobs finds it). The job holds one walkthrough video and
+no photos. Follow docs/agent-procedure.md, including step 2's video items (preview_video_frames,
+track_video_frames and pick_video_frames to propose frames, add_video_frame), its cut-outs
+(preview_cutouts, set_photo with edits, tracking one finished cut-out to the other frames), the
+person's review on the job's page (I cannot see your files: send me to review_page for your
+frame picks and, always, for the cut-outs before generate_geometry), section 5b (a machine of
+several parts), the spec warnings (5b, items 8-10) and step 3's programs.
+
+What you may read, and what not until you have submitted:
+- Read the Haas documents in data/machines/haas-tm1/inputs/documents/ yourself (listed in
+  data/machines/haas-tm1/inputs/SOURCES.md): the Toolroom Series sheet, the Toolroom addenda of
+  2002 and 2009, the TM-1 layout drawing, the mill operator's manuals of 2009 and 2023, and the
+  two saved web pages. Cite every fact with its PDF page and a short quote. Where sources
+  disagree, name both, pick one and say why.
+- The machine's photos in data/machines/haas-tm1/inputs/photos/ may be added as evidence
+  (add_input, use "evidence") where a part needs one; the 30 close-ups of 2026-12-08
+  (20261208_*, named by part and view in SOURCES.md) show the carousel, the side guards, the
+  pendant, the saddle, the spindle nose and the table. The generator takes frames of the job's
+  video only.
+- You may read docs/agent-procedure.md, docs/tool-guide.md, the decision records in
+  docs/decisions/, and backend/src/moonwalkers/control/programs/haas-o40001-basic-program.json as
+  the format of a mill program. State its machine and setup for your own joints and frame, and
+  cite the manual's pages for the program yourself.
+- Do not open, until you have submitted: backend/src/moonwalkers/pipelines/b/haas_tm1.reference.json,
+  anything under data/machines/haas-tm1/part_cutting/ or data/machines/haas-tm1/runs/ other than
+  your own run, data/machines/haas-tm1/programs/, anything under data/scratch/ but your own dry
+  runs, the research notes on the TM-1 and on mill programs in docs/research/, the worklogs,
+  docs/lab-machines-plan.md, docs/lab-machines-report.md, docs/video-plan.md or
+  docs/final-report.md. Measure the mesh yourself with the tools.
+
+While building:
+- Open every sheet and view the tools return: the frame sheets, the track's sheet, the proposed
+  frames, the cut-out sheet, the mesh views, each part_<id> view and the photo overlays.
+- Get one frame's cut-out right first (SAM's box and points, and edits), then track it to the
+  other frames and check each tracked cut-out. Then ask me to look at the cut-outs on the job's
+  page before generate_geometry, even if they look right to you.
+- Act on every spec warning in preview_twin and dry_run_twin: fix it, or say why in an issue.
+- For level 3, record Haas's basic program O40001 (2023 Mill Operator's Manual, p. 102) as a
+  program_interpreter behaviour with add_control, so the build writes its program folder.
+- Ask me when a judgement changes the twin and the sources do not settle it. Install nothing.
+  Never review the twin. Write no serial number from any photo anywhere in docs/.
+
+Before submit_twin: dry_run_twin until it is clean (a submitted version is kept for good).
+Then submit_twin, and run both validators on the stored twin.usdc, every file in checks/ and
+the program folder's program.usdc: uv run python -m moonwalkers.usd.validate <file> and
+uv run omni_asset_validate <file>, from backend/.
+
+Afterwards:
+- Call request_twin for the TM-1 and report its message (a newer approved version may be
+  reused; say which and why).
+- Compare your facts with backend/src/moonwalkers/pipelines/b/haas_tm1.reference.json, and your
+  spec with data/machines/haas-tm1/runs/2026-11-30_run-004/geometry_spec.json (v9, approved, from
+  the lower circle's frames) and data/machines/haas-tm1/runs/2026-12-02_run-001/geometry_spec.json
+  (v10, rejected for its mesh, from the higher circle). Report every difference, and which you
+  think is right and why.
+- Write a summary of the session in docs/worklog/<today's date>.md: the tools you called, in
+  order; your choices and why; the frames you picked and my review of them; the questions you
+  asked me and my answers; the cut-outs I drew or corrected; the spec warnings and what you did
+  with each; the results; anything that went wrong; the tool gaps you found. Do not commit.
+```
+
+#### Then the checking chat
+- **Before the agent starts:** the job's `request.json` (the video's source, the machine,
+  `new_version` true).
+- **While it builds:** it walks Daniel through the run-sheet; it does not build, and does not
+  answer the agent's questions for him.
+- **After the submission:** the transcript (no held-back path before `submit_twin`; the calls by
+  tool; whether it sent Daniel to the job's page for the picks and the cut-outs before
+  generating); the quotes; both validators; the hold (decision 0034's); the spec warnings on the
+  stored run (the patch warning above all); no serial number in its worklog entry.
+- **The scorecard** (decision 0039): v11 beside v3, v5, v8, v9 and v10 on v3's photos; v4's and
+  v10's faults; the session's time and calls; Daniel's review and any drawing time.
+- **Then:** this section's record, the final report's section 6, the tool guide's "How the tools
+  did", the worklog, the README and CLAUDE.md; the branch's pull request; stop.
+
+- [x] The footage filed (2026-12-08)
+- [x] Daniel's choices (2026-12-08, "All is confirmed"): the best run as the job's one video; the
+      close-ups as evidence; the best run's lens is the 0.6x
+- [x] The run (2026-12-08); Daniel's checks; the scorecard; the record
+- [ ] The pull request (the advisors' page for 2026-12-10: https://claude.ai/artifact/SsUceJmZJEfpMW5NFQUp2E)
+
+### The third agent run (2026-12-08)
+The record: the agent's own entry in [worklog 2026-12-08](worklog/2026-12-08.md) ("The third
+agent run from video"), the checking chat's entry after it, and the run's `RUN.md` (findings,
+Daniel's check, his review, and the times of the screen recording's moments).
+- **The session** (transcript `5e19aa62`; Daniel's screen recording, OBS, from 21:03:41): the
+  prompt at 21:07:39 PST, `submit_twin` at 21:56:49 (**49.1 min**), the session's end at 22:03:39
+  (56.0 min; Daniel's stopwatch about 56). **114 MCP calls to 27 of the 32 tools** before
+  submitting, 115 to 28 with `request_twin`; 282 tool calls of every kind. Its context was
+  compacted once (21:37). No held-back path before `submit_twin`: its own run, its own dry run and
+  its session's temp folder only. No serial number in its worklog entry.
+- **The frames:** `pick_video_frames` (from a SAM box track of the front frame) proposed 1.15,
+  13.80, 34.79 and 44.39 s; by time windows, two were sides. The agent proposed three corners,
+  16.38 s and 30.14 s from the contact sheet with pick 44.39 s, and **sent Daniel to the job's
+  page**: "Three corners (Recommended)".
+- **The cut-outs:** the front-left by SAM's box and points and four edits; tracked by SAM 2 from
+  that finished mask; the front-right with two edits, the back-right unchanged. **The agent sent
+  Daniel to the job's page before generating**; he answered "I'll draw changes", drew the
+  coolant hose's arc on the back-right (17 points, about 3 min), then "Done, generate".
+- **The scale:** at the table's cited 47.75 in the generated guards stood closer than the table's
+  travel, so the agent asked: Daniel chose "Width, 90 in (Recommended)".
+- **What it built:** `haas/tm1@v11`: the frame (side guards and pendant as generated), the head
+  and the carousel's cover cut from the mesh; stand-ins for the table (with its chip-guard box
+  and end shields), the saddle (with the Y handwheel), the spindle nose and the 10-pocket
+  carousel; decision 0034's hold; O40001's program folder. `dry_run_twin` clean on its first call
+  with no spec warnings; both validators clean on all five files (re-run by the checking chat).
+
+**Daniel's Isaac Sim check (2026-12-08; log `kit_20261208_222939.log`, no errors):**
+`twin.usdc` "nothing moved and all looked good" (the head at -0.0135 mm); `checks/slide.usdc`
+"looked smooth but table clipped into both side guards"; each axis to its upper end within
+0.003 mm at 84.67 mm/s; `checks/spin.usdc` "both carousel and spindle spun counter clockwise";
+targets typed in `twin.usdc` reached, and Shift + drag did not move the head; O40001 "all looked
+great": the tip within 0.014 mm of the path while cutting, every block within 0.01 s.
+**Levels 1-3 met. Approved in the dashboard:** "Smoother mesh, good detail. Missing back of left
+side guard". Requests now reuse v11.
+
+**What is wrong with it** (the checking chat; renders and scripts in
+`data/scratch/2026-12-08_v11-check/`):
+1. **The table clips both side guards** at the ends of X: 0.062 m into the operator's-left one,
+   0.048 m into the right (`guards.py`; the guards 1.904 m apart inside, the table's sweep
+   2.016 m). The agent logged the left only and had told Daniel the width's scale would clear.
+2. **The spindle turns the wrong way for M03.** "M03 turns the spindle on in a clockwise
+   direction" (2023 manual, PDF p. 104); v11's axis is +z, so M03 turns it counter-clockwise
+   seen from above [INFERENCE: that Haas's clockwise is seen looking down the spindle]. v3 and
+   v10 share it; v5, v8 and v9 use -z. Found by the agent after submitting.
+3. **Smaller:** the nose is the generated one's size (likely too wide); the carousel's indexing
+   disc includes the fixed shroud's rim; the back of the left guard is missing (Daniel); the
+   cited carousel-to-spindle distance was not used as a size check (it measures within 2.1%).
+
+**The scorecard** (decision 0039), on v3's photos:
+
+| Measure (target) | `v9` (chat, v8's mesh) | `v10` (agent, higher circle) | `v11` (agent, landscape) |
+|---|---|---|---|
+| Photo match on v3's photos | 0.745, 0.804, 0.793 | 0.756, 0.751, 0.804 | 0.724, 0.734, 0.834 |
+| The head's hold | 0.0135 mm | 0.0135 mm | 0.0135 mm |
+| Control: tip while cutting | 0.014 mm | 0.014 mm | 0.014 mm |
+| Evidence: quotes found | (v8's) | 52, 2 not found | 47, 0 missing, 17 not checkable |
+| v4's faults; the patch warning | none | a patch in the work area | none; no warning (long faces 6,315 sq in against v10's 11,421, on the edges) |
+| Review | approved | rejected (the mesh) | **approved** |
+| Time; calls | (chat) | 45.5 min to submit; 101 | 49.1 min to submit; 114 |
+
+- **So** [INFERENCE]: the three fixes did what they were for: the person saw the frames and the
+  cut-outs before the mesh was made, and corrected one. The outline match again does not follow
+  the review (v11 is approved at about v10's match); the faults Daniel's check found are ones no
+  tool looks for yet (items 4 and 5 below).
+
+**Tool gaps found in the third run** (the agent's seven; the checking chat adds none, but
+confirms 4 and 5 by the check):
+1. `add_input` refuses evidence photos once the mesh is generated ("start a new run to use
+   others"); the close-ups went in as reference sources.
+2. No tool measures a section of the mesh or a face's height; the agent used scripts.
+3. `pick_video_frames` proposes by time window, not by angle round the machine, so it proposed
+   sides where a corner grid wanted corners.
+4. Nothing checks the spindle joint's sense against M03's clockwise, and the procedure does not
+   say which way.
+5. Nothing checks a stand-in's travel against the fixed mesh (the table against the guards).
+6. `preview_twin` reports a thin sheet's cut edge as a hole, and it cannot be marked as accepted.
+7. Cut shapes are a union: a cylinder cannot be limited by a box.
+
+**For v12** (after the semester): the left guard's back; the guards' clearance; the spindle's
+axis (-z); a narrower nose; a carousel disc without the shroud's rim; `carousel_to_spindle` as a
+size check.
+
 ## Beside the phases
+- **Shelved (the advisors, 2026-12-03):** the lab has not answered, so the two items below wait.
 - **The lab's iRC program** (expected the week of 2026-11-30): run on `igus/rebel6dof02@v5`, as the
   lab plan's Phase 3 ran the labelled test. Decision 0033 ("as is until we know if we get the
   program from the lab") is revisited then. It gives a program folder, and no new twin unless the
@@ -1226,7 +1693,9 @@ Numbered when written: 0039 is written and 0040 is taken (PR labels), so 0041 is
 | Drawing and correcting a cut-out (amends 0029) | 1 |
 | A video as a source of photos (amends 0022): [0042](decisions/0042-a-video-as-a-source-of-photos.md), accepted | 3 |
 | Tracking the machine across a video's frames (amends 0029, 0042): [0043](decisions/0043-tracking-the-machine-across-a-videos-frames.md), accepted | 4 (b) |
-| The lab's iRC program, if it changes decision 0033 | beside |
+| Showing the person what they review: [0044](decisions/0044-showing-the-person-what-they-review.md), accepted | the last two weeks (fixes 1, 3) |
+| A warning for a large patch: [0045](decisions/0045-warning-of-a-large-patch.md), accepted | the last two weeks (fix 2) |
+| The lab's iRC program, if it changes decision 0033 | beside (shelved) |
 
 ### Questions for Daniel
 Answered on 2026-11-25: every recommendation taken ("Decided on review", above).

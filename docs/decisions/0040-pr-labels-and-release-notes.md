@@ -38,3 +38,21 @@ prefix. The PRs merged before this were labelled once by branch prefix, so the f
 - A PR that would get more than `changed-files-labels-limit` (8) new file labels gets none.
 - To reverse: delete the three files under `.github/`; the labels stay harmless.
 - How to use it: `docs/releasing.md`.
+
+## Update (2026-12-08): the trigger becomes `pull_request`
+- **What happened:** the labeler ended in `startup_failure`, with no job started, on PRs #46,
+  #47 and #48 (2 to 8 December); it last worked on 2026-12-01. The workflow and the repository's
+  Actions settings were unchanged (Actions enabled, all actions allowed). Since 2026-12-02 GitHub
+  blocks `pull_request_target` workflows in public repositories unless an Actions policy allows
+  the event; our first failure, 23:03 UTC that day, follows it. Sources (accessed 2026-12-08):
+  https://github.com/nexu-io/open-design/issues/9823,
+  https://github.com/CLDMV/.github/issues/623, https://github.com/dotnet/sdk/issues/57473,
+  https://github.com/ethereum/clear-signing-erc7730-registry/issues/3302 (projects reporting
+  the same failure and the policy; GitHub's own changelog was not read directly).
+- **Options:** (a) allow `pull_request_target` by an Actions policy in the repository's
+  settings, keeping this record as it was; (b) run the workflow on `pull_request`.
+- **Decided (Daniel, 2026-12-08): (b).** It works for every branch of this repository, which is
+  how the team works, needs no settings, and is tried on the PR that makes it (#48).
+- **Costs:** PRs from forks get no labels (their token cannot write); the rules now apply from
+  the PR's own branch, so a PR could change the rules it is labelled by. Labels stay additive
+  and can be changed by hand. `docs/releasing.md` is updated.

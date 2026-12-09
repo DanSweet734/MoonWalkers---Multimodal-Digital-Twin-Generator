@@ -42,6 +42,8 @@ from moonwalkers.workspace import (
     photo_suffix,
     run_images,
     run_outputs,
+    run_picks,
+    run_review,
     run_status,
     save_photo,
     save_video,
@@ -326,6 +328,8 @@ def job_detail(ctx: ApiContext, machine: str, run: str) -> JobDetail:
         notes=notes,
         images=run_images(ctx.workspace, run_dir),
         outputs=run_outputs(ctx.workspace, run_dir),
+        review=run_review(ctx.workspace, run_dir, status.videos),
+        proposed_frames=run_picks(ctx.workspace, run_dir, status.videos, status.photos),
         agent_prompt=prompt,
         cutouts_editable=status.stage in OPEN_STAGES
         and not (run_dir / GENERATOR_DIR / GENERATOR_RECORD).is_file(),

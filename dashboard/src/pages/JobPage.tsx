@@ -4,7 +4,7 @@ import { api } from '../api/client.ts'
 import type { JobDetail, Source } from '../api/types.gen.ts'
 import { ErrorNote, Loading, Section, StageBadge } from '../components/common.tsx'
 import { CutoutEditor } from '../components/cutout.tsx'
-import { FileList, Gallery, Photo, PhotoList } from '../components/media.tsx'
+import { FileList, Gallery, Photo, PhotoList, ReviewSheets } from '../components/media.tsx'
 import { ControlList, FactsTable, IdentityBlock, IssueList } from '../components/notes.tsx'
 import { fileUrl, formatTime, isOpen } from '../lib/format.ts'
 import { useApi } from '../lib/hooks.ts'
@@ -128,9 +128,28 @@ function JobView({
         </Section>
       ) : null}
 
+      {(detail.review?.length ?? 0) + (detail.proposed_frames?.length ?? 0) > 0 ? (
+        <Section title="For your review">
+          <p className="hint">
+            What the agent made from the videos and photos before generating: when it asks you to
+            review its frames or cut-outs, they are here (decision 0044). Each opens full size;
+            the newest track is first.
+          </p>
+          <ReviewSheets
+            sheets={detail.review ?? []}
+            videos={job.videos ?? []}
+            picks={detail.proposed_frames ?? []}
+          />
+        </Section>
+      ) : null}
+
       {job.photos && (job.photos.length > 1 || job.photos[0]?.view) ? (
         <Section title={`Photos (${job.photos.length})`}>
-          <PhotoList photos={job.photos} onEdit={(p) => setEditing(p.source.source_id)} />
+          <PhotoList
+            photos={job.photos}
+            onEdit={(p) => setEditing(p.source.source_id)}
+            version={job.updated_at}
+          />
         </Section>
       ) : job.photo ? (
         <Section title="Photo">

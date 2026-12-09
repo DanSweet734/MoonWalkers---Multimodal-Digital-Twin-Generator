@@ -51,6 +51,7 @@ TRACK_RECORD = "track.json"
 DECODE_WIDTH = 1024  # [INFERENCE] SAM 2 sees 1024 x 1024; the frame is decoded no wider
 DEFAULT_MIN_PIECE = 0.02  # a cut-out's default (decision 0029)
 PICK_THUMB_WIDTH = 360  # [INFERENCE] a few portrait 4K frames side by side, still readable
+PICKS_SUFFIX = "_picks"  # <run>/frames/<video>_picks.png, .json and <video>_picks/pick_<n>.png
 PromptKind = Literal["sam", "mask"]
 
 
@@ -320,8 +321,10 @@ def pick_track_frames(
 ) -> FramePicks:
     """Propose ``count`` frames of the video from a track's masks (decision 0043, 6(c);
     ``video.mask_picks``), with a sheet of them in ``<run>/frames/<video id>_picks.png``
-    (overwritten freely, as the frame previews are). Nothing is added to the request: the
-    picks are taken with ``add_video_frame`` once their views are named and reviewed."""
+    (overwritten freely, as the frame previews are). Each pick is also written on its own,
+    ``<video id>_picks/pick_<n>.png``, with a record of them all in ``<video id>_picks.json``,
+    for the job's page to show one by one (decision 0044). Nothing is added to the request:
+    the picks are taken with ``add_video_frame`` once their views are named and reviewed."""
     folder = find_track(run_dir, video_id, track)
     video, path = run_video(ws, run_dir, video_id)
     ff = ff or find_ffmpeg()
@@ -338,6 +341,10 @@ def pick_track_frames(
         raise WorkspaceError(str(exc)) from exc
     chosen = [p for p in picks if p.frame is not None]
     sheet = None
+    singles = out / f"{video_id}{PICKS_SUFFIX}"
+    for old in singles.glob("pick_*.png"):
+        old.unlink()  # an earlier call's picks
+    images: dict[int, Any] = {}
     if chosen:
         info = probe(ff, path)
         images = thumbnails(ff, path, info, [p.frame.pts for p in chosen], PICK_THUMB_WIDTH)  # type: ignore[union-attr]
@@ -353,7 +360,42 @@ def pick_track_frames(
         from moonwalkers.pipelines.b.mesh_tools import write_png  # the backend's PNG writer
 
         write_png(sheet, contact_sheet(tiles, len(tiles)))
+        singles.mkdir(parents=True, exist_ok=True)
+        for n, p in enumerate(chosen, start=1):
+            write_png(singles / f"pick_{n}.png", images[p.frame.pts])  # type: ignore[union-attr]
+    _write_picks_record(ws, out / f"{video_id}{PICKS_SUFFIX}.json", folder, picks, singles)
     return FramePicks(folder, picks, sheet, len(tracked))
+
+
+def _write_picks_record(
+    ws: Workspace, path: Path, track: Path, picks: list[MaskPick], singles: Path
+) -> None:
+    """The picks for the job's page (decision 0044): each with its number on the sheet, its
+    time and frame, and its own image; a window that gave no frame keeps its reason."""
+    rows, n = [], 0
+    for p in picks:
+        f = p.frame
+        row: dict[str, Any] = {"window_s": list(p.window), "whole": p.whole, "reason": p.reason}
+        if f is not None:
+            n += 1
+            row |= {
+                "number": n,
+                "time_s": f.time_s,
+                "pts": f.pts,
+                "share": f.share,
+                "border": f.border,
+                "sharpness_share": p.sharpness_share,
+                "image": ws.relative(singles / f"pick_{n}.png"),
+            }
+        rows.append(row)
+    record = {
+        "decision": "0044",
+        "made_at": ws.clock().isoformat(),
+        "track": track.name,
+        "picks": rows,
+    }
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
 
 
 def _where(ws: Workspace, path: str) -> str:

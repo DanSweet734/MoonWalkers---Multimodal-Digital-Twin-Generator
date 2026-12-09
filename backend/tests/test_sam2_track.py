@@ -334,8 +334,18 @@ def test_frames_are_picked_from_the_newest_track_with_a_sheet(video_run, fake_sa
     assert done.picks[1].frame is not None and done.picks[1].frame.border == 0.0
     assert done.sheet == run_dir / "frames" / "src-video_picks.png"
     assert done.sheet.read_bytes()[1:4] == b"PNG"
+    # Each pick on its own, with a record, for the job's page (decision 0044).
+    singles = run_dir / "frames" / "src-video_picks"
+    record = json.loads((run_dir / "frames" / "src-video_picks.json").read_text())
+    assert record["track"] == new.folder.name
+    assert [r["number"] for r in record["picks"]] == [1, 2]
+    second = record["picks"][1]
+    assert second["pts"] == done.picks[1].frame.pts and second["border"] == 0.0
+    assert second["image"] == ws.relative(singles / "pick_2.png")
+    assert (singles / "pick_2.png").read_bytes()[1:4] == b"PNG"
     named = pick_track_frames(ws, run_dir, "src-video", track=old.folder.name, count=1)
     assert named.track == old.folder and named.picks[0].whole
+    assert sorted(p.name for p in singles.iterdir()) == ["pick_1.png"]  # the older picks go
     assert not ws.request(run_dir).photos  # nothing is added
 
 
@@ -415,7 +425,10 @@ async def test_the_agent_is_offered_frames_picked_by_a_track(
     assert pick["tile"] == 1 and pick["whole"] and pick["border_pct"] == 0.0
     assert pick["edges"] == [] and pick["time_s"] is not None
     assert report["sheet"].endswith("src-video_picks.png")
-    assert "add_video_frame" in report["note"]
+    assert "add_video_frame" in report["note"] and "review_page" in report["note"]
+    # Where the person sees the picks (decision 0044).
+    page = f"http://127.0.0.1:8000/#/jobs/{run_dir.parent.parent.name}/{run_dir.name}"
+    assert report["review_page"] == page
 
 
 def test_without_the_generator_folder_the_tracker_says_how_to_set_it(monkeypatch) -> None:

@@ -7,7 +7,11 @@ Daniel rejected ``haas/tm1@v4`` for (2026-11-18), found by the lab report's sect
   that takes a removed part's place, anywhere along its travel (pieces of v4's generated table
   block through its stand-in table);
 - gap 9, **no size checks**: a spec of several parts with no ``size_checks`` (v4's agent skipped
-  ``set_size_checks``).
+  ``set_size_checks``);
+- **a large patch** (the video plan's fix 2, decision 0045): a patch whose fan of triangles is
+  large for the twin. One flat fan closes the whole hole, however uneven its edge, so a large
+  hole's fan can hang where the machine has no surface (``haas/tm1@v10``'s patch across the
+  column's front, through the work area, 2026-12-02).
 
 ``preview_twin`` lists them among its issues and ``dry_run_twin`` in its ``spec_warnings``. They
 do not change a dry run's ``clean``: each is a reason to look, and the agent fixes it or records
@@ -18,6 +22,7 @@ from __future__ import annotations
 
 import itertools
 import math
+from dataclasses import dataclass
 
 import numpy as np
 import trimesh
@@ -25,7 +30,7 @@ import trimesh
 from moonwalkers.contracts.pipeline_result import Issue
 
 from .mesh_tools import face_groups
-from .parts_spec import PartsSpec, SpecPart, face_parts, removed_labels
+from .parts_spec import PartsSpec, SpecPart, face_parts, patch_hole, removed_labels
 from .stand_ins import BoxPiece, CylinderPiece, SlottedTable, Solids, table_distance
 
 # [INFERENCE] Measured on 2026-11-25 (worklog): the bottom 5% of the height is 0.05 as wide as
@@ -37,6 +42,13 @@ SLAB_BANDS = 20  # the height in bands of 5%
 SLAB_RATIO = 0.15
 # Steps along each sliding joint's travel at which a stand-in is placed to look for shards.
 TRAVEL_STEPS = 9
+# [INFERENCE] Measured on 2026-12-08 (worklog; data/scratch/2026-12-08_patch-measure/): a patch's
+# fan area as a share of the square of the twin's largest extent. Every patch of the other
+# stored twins is 3.7% or less (haas/tm1@v3's largest, 0.217 m2; v5-v9 1.6% or less; the
+# T33901's v9-v11 2.3%; the arm's 0.6%); the large patches of the twins Daniel rejected for
+# their mesh are 9% or more (v10's three, 0.66 to 2.77 m2, 9-36%; v4's one, 1.43 m2, 25%).
+# The line is drawn between them.
+PATCH_AREA_SHARE = 0.05
 
 
 def spec_warnings(mesh: trimesh.Trimesh, spec: PartsSpec, scale: float) -> list[Issue]:
@@ -46,7 +58,86 @@ def spec_warnings(mesh: trimesh.Trimesh, spec: PartsSpec, scale: float) -> list[
     return [
         *slab_warnings(mesh, spec, labels),
         *shard_warnings(mesh, spec, labels, scale),
+        *patch_warnings(mesh, spec, labels, scale),
         *size_check_warnings(spec),
+    ]
+
+
+@dataclass(frozen=True)
+class PatchFan:
+    """A patch's fan, in metres: the hole's span, the fan's area and how far the hole's edge
+    lies from the plane that best fits it."""
+
+    part: str
+    number: int  # from 1, in the part's ``patches``
+    centre: tuple[float, float, float]  # model units: the hole's centre (a patch's ``near``)
+    span_m: float
+    area_m2: float
+    off_flat_m: float
+    share: float  # the area over the square of the twin's largest extent
+
+
+def patch_fans(
+    mesh: trimesh.Trimesh, spec: PartsSpec, labels: np.ndarray, scale: float
+) -> list[PatchFan]:
+    """Every patch's fan, made as ``cut_part_mesh`` makes it: each cut part's faces, patched
+    in order. A patch that finds no hole is left to ``preview_twin``'s error; the part's
+    later patches are not measured."""
+    size_m = float(mesh.extents.max()) * scale
+    fans = []
+    for part in spec.parts:
+        faces = np.flatnonzero(labels == part.part_id)
+        if part.kind != "cut" or not part.patches or not len(faces):
+            continue
+        piece = mesh.submesh([faces], append=True)
+        piece.remove_unreferenced_vertices()
+        for number, patch in enumerate(part.patches, start=1):
+            vertices, faces_before = len(piece.vertices), len(piece.faces)
+            try:
+                piece = patch_hole(piece, patch.near, part.part_id)
+            except ValueError:
+                break
+            fan = piece.faces[faces_before:]
+            rim = piece.vertices[np.unique(fan[fan < vertices])]
+            centred = rim - rim.mean(axis=0)
+            normal = np.linalg.svd(centred, full_matrices=False)[2][-1]
+            area = float(trimesh.triangles.area(piece.vertices[fan]).sum()) * scale**2
+            fans.append(
+                PatchFan(
+                    part=part.part_id,
+                    number=number,
+                    centre=tuple(float(v) for v in rim.mean(axis=0)),  # type: ignore[arg-type]
+                    span_m=float(np.ptp(rim, axis=0).max()) * scale,
+                    area_m2=area,
+                    off_flat_m=float(np.abs(centred @ normal).max()) * scale,
+                    share=area / size_m**2 if size_m > 0 else 0.0,
+                )
+            )
+    return fans
+
+
+def patch_warnings(
+    mesh: trimesh.Trimesh, spec: PartsSpec, labels: np.ndarray, scale: float
+) -> list[Issue]:
+    """A patch whose fan is over ``PATCH_AREA_SHARE`` of the twin's size squared."""
+    return [
+        Issue(
+            severity="warning",
+            ref=f"{fan.part}.patches[{fan.number - 1}]",
+            message=(
+                f"Patch {fan.number} of '{fan.part}' closes a hole {fan.span_m:.2f} m across, "
+                f"centred about ({', '.join(f'{v:.3f}' for v in fan.centre)}) in model units, "
+                f"with one fan of {fan.area_m2:.2f} m2 ({fan.share:.0%} of the twin's largest "
+                f"extent squared); the hole's edge lies up to {fan.off_flat_m:.2f} m from flat. "
+                "A fan this large can hang where the machine has no surface, as "
+                "haas/tm1@v10's did across the column's front and through the work area "
+                "(2026-12-02). Look at the part's view in preview_twin: cut less so the hole "
+                "is smaller, fill what the hole held with a stand-in, or record why the patch "
+                "stays as an issue."
+            ),
+        )
+        for fan in patch_fans(mesh, spec, labels, scale)
+        if fan.share > PATCH_AREA_SHARE
     ]
 
 

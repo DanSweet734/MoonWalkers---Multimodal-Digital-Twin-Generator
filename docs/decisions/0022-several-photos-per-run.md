@@ -10,6 +10,8 @@
   the up axis)
 - **Amended by:** decision 0029 (a photo's entry may carry a `cutout`: how the generator cuts
   the machine out of it)
+- **Update (2026-12-08, accepted by Daniel the same day):** the plan's smallest rectangle measures the turn
+  where the base footprint cannot (below)
 
 ## Context
 Daniel's direction for the drill press is "multiple image input and ... the least amount of
@@ -167,3 +169,26 @@ says what to change:
 - **The multi-view model's corner behaviour rests on two runs** on one machine. Another machine,
   or photos that are not 90° apart, may come out differently; the measured turn will show it.
 - **Reversing it:** drop the `photos` map and the view rules; one-photo runs never used them.
+
+## Update: the turn where the base has no long axis (2026-12-08, accepted by Daniel)
+The video plan's tool gap 5 (`docs/video-plan.md`, "The agent's build from the higher circle"):
+on `haas/tm1@v10`'s mesh the lowest 6% of the height is only a foot under the base, so
+`footprint_deg` came back None, and the agent scanned the turn by plan area with its own script
+(the smallest plan box at 30-36°; it chose 33°).
+
+- **What changed:** `mesh_tools.plan_turn` turns the oriented mesh's vertices every 0.5° over a
+  quarter turn and finds where the plan's axis-aligned bounding rectangle is smallest.
+  `inspect_geometry` reports it as `plan_deg`, the further turn in (-45°, 45°] to add to
+  `yaw_deg` (with the rectangle's area now and at that turn). None when the smallest rectangle is
+  over 97% of the largest (too round or square) [INFERENCE]. When `footprint_deg` is None, a
+  warning names `plan_deg`; within 2° it says the mesh is square at this turn.
+- **Tried on every stored mesh** (`data/scratch/2026-12-08_plan-turn/`, `out.txt`): against the
+  turn each build chose, the plan's turn differs by 0-0.5° on the HA5C, the TH240 and the TM-1's
+  video meshes (v7-v9), 1.5° on v10 (31.5° against 33°), 1.9° on the VF-3, 2.0° on the arm,
+  2.8-2.9° on the TM-1's v3 and v5, 4.6° on the T33901 and 9.3° on v4. The footprint stays first
+  where it has a long axis: it set those builds' turns, and the plan's outline counts whatever
+  reaches furthest (a pendant, a hose). Percentile extents of surface samples were tried and did
+  worse (17° off on the HA5C).
+- **Kept from this decision:** neither measure tells the front from a side; the views and
+  `expected_turn_deg` still do.
+

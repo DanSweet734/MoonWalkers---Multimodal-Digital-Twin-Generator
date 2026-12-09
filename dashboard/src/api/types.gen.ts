@@ -143,6 +143,10 @@ export interface JobDetail {
   notes: ReferenceFacts | null
   images: RunFile[]
   outputs: RunFile[]
+  /** the sheets the agent asks the person to review: each video's frames, proposed frames and tracks, then the cut-outs (decision 0044) */
+  review?: ReviewSheet[]
+  /** the frames pick_video_frames last proposed from each video, one by one, each with the photo taken from it, if any (decision 0044) */
+  proposed_frames?: ProposedFrame[]
   /** what to ask Claude Code to build this job, while it is open */
   agent_prompt: string | null
   /** the photos' cut-outs can still change: the run has not generated its mesh and is not built (decisions 0029, 0041) */
@@ -266,6 +270,32 @@ export interface PipelineResult {
   needs_human_review?: boolean
 }
 
+/** A frame ``pick_video_frames`` proposed (decisions 0043, 0044), and whether a photo was taken from it. */
+export interface ProposedFrame {
+  /** the video's source id */
+  video: string
+  /** its number on the picks sheet; None: no frame */
+  number: number | null
+  /** the window of time it was picked from */
+  window_s: number[]
+  time_s?: number | null
+  /** share of the frame the mask covers */
+  share?: number | null
+  /** share of the frame's border the mask covers: above 0, part of the machine runs off the frame */
+  border?: number | null
+  /** the whole machine is in frame */
+  whole: boolean
+  /** why the window gave no frame */
+  reason?: string
+  /** the frame, relative to the data folder */
+  image?: string | null
+  made_at: string
+  /** the source id of the photo taken from this frame, if any */
+  taken_as?: string | null
+  /** that photo's view */
+  taken_view?: 'front' | 'operator_right' | 'back' | 'operator_left' | 'front_operator_left' | 'front_operator_right' | 'back_operator_right' | 'back_operator_left' | 'detail' | null
+}
+
 /** What the agent read about the machine in documents; every item cites its sources. */
 export interface ReferenceFacts {
   sources: Source[]
@@ -288,6 +318,21 @@ export interface ReviewRequest {
   decision: 'approved' | 'rejected'
   reviewer: string
   reason: string
+}
+
+/** A sheet the agent made for the person to review (decision 0044). */
+export interface ReviewSheet {
+  /** frames: a video's contact sheet; picks: the frames proposed from a track; track: a mask carried through a video; cutouts: each photo as the generator gets it */
+  kind: 'frames' | 'picks' | 'track' | 'cutouts'
+  label: string
+  /** relative to the data folder */
+  path: string
+  /** the video's source id, when one */
+  video?: string | null
+  /** how it was made, when recorded */
+  detail?: string | null
+  /** when the file was last written */
+  made_at: string
 }
 
 export interface RunFile {

@@ -6,6 +6,8 @@
 - **Date:** 2026-10-27
 - **Decided by:** team (Daniel)
 - **Amends:** decision 0012 (the scale may come from any cited length, not only a centre height)
+- **Update (2026-12-08, accepted by Daniel the same day):** an overall extent may be given the span the cited
+  length covers (below)
 
 ## Context
 Decision 0012 scaled the HA5C from one cited dimension, its centre height. The T33901's data sheet
@@ -163,3 +165,24 @@ then let's avoid it for now unless instructed by our stake holders."
 - **The cost of leaving it:** the stand-in handles' convex hull is large, so their placeholder
   inertia makes the spring return bounce (v3: settled in 3.9 s; v4: 5.7 s; Phase 1: 0.83 s).
   Nothing at levels 1 and 2 fails because of it.
+
+## Update: what an overall extent spans (2026-12-08, accepted by Daniel)
+The video plan's tool gap 10: `haas/tm1@v10`'s agent scaled by the cited 109 in height, which
+the pipeline measured as the mesh's whole extent, from a foot under the base (z -0.999) to the
+top of the cable carrier (z 0.996). `set_scale_length` could not leave out the foot or say what
+the cited height spans; earlier builds gave `measured_model_units` with the ends in `how`
+(`haas/tm1@v3`'s width, "one spike to +1.096 left out").
+
+- **What changed:** the spec's `scale` takes an optional `span`, the cited length's two ends
+  along its axis (x, y or z for the overall depth, width or height), in model units after
+  orienting; the measured length is their difference. Only for the three overall extents, and
+  not with `measured_model_units`. Specs without it measure as before, so stored specs rebuild to
+  the same scale.
+- **`set_scale_length` says what it measured** (`scale_measured`): the span or the whole extent,
+  how far the mesh reaches beyond the span, and, for a height, when `base_z` is above the mesh's
+  lowest point (the height counts what is below the floor) or unset. On v10's spec it reads:
+  "the mesh's whole extent along z, -0.999 to +0.996: 1.995 model units. base_z is unset, so the
+  twin's floor is the mesh's lowest point ...".
+- **The procedure** (step 7 of the several-part steps) asks for `how` to say what the cited
+  length spans, as the source gives it.
+

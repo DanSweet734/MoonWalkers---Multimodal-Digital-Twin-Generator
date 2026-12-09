@@ -42,6 +42,11 @@ SHEET_LAYOUT = (("front", "left", "back"), ("right", "top", "iso"))
 # meshes' base plate, and a long axis under 1.1 times the short one is too round to tell a turn.
 BASE_BAND = 0.06
 FOOTPRINT_RATIO = 1.1
+# The plan's smallest rectangle (video plan, tool gap 5) [INFERENCE]: turns scanned every half
+# degree; a plan whose smallest rectangle is over 97% of its largest is too round or square to
+# tell a turn. On every stored mesh the smallest rectangle was at most 82% of the largest.
+PLAN_STEP_DEG = 0.5
+PLAN_RATIO = 0.97
 
 
 def load_mesh(path: Path) -> trimesh.Trimesh:
@@ -98,6 +103,39 @@ def footprint_angle(
     elif angle > 90.0:
         angle -= 180.0
     return round(angle, 1)
+
+
+@dataclass(frozen=True)
+class PlanTurn:
+    """The turn about +Z that gives the mesh's plan (seen from above) its smallest bounding
+    rectangle: ``deg`` further, from +X towards +Y, in (-45, 45], as ``yaw_deg`` turns it."""
+
+    deg: float
+    area_now: float  # the plan rectangle's area as the mesh stands, model units squared
+    area_smallest: float
+
+
+def plan_turn(mesh: trimesh.Trimesh, step: float = PLAN_STEP_DEG) -> PlanTurn | None:
+    """The further turn that gives the mesh's plan its smallest bounding rectangle, from every
+    vertex (video plan, tool gap 5). It needs no base: where ``footprint_angle`` finds no long
+    axis because the lowest band is a foot under the body, the whole machine's outline still
+    squares. None when the plan is too round or square to tell. Up to a multiple of 90°: it
+    cannot tell the front from a side."""
+    points = np.asarray(mesh.vertices)[:, :2]
+    areas = []
+    for deg in np.arange(0.0, 90.0, step):
+        turn = math.radians(float(deg))
+        cos, sin = math.cos(turn), math.sin(turn)
+        x = points[:, 0] * cos + points[:, 1] * sin  # turned by -deg about +Z, as yaw_deg turns
+        y = -points[:, 0] * sin + points[:, 1] * cos
+        areas.append(float(np.ptp(x) * np.ptp(y)))
+    smallest = int(np.argmin(areas))
+    if areas[smallest] > PLAN_RATIO * max(areas):
+        return None
+    deg = float(smallest * step)
+    if deg > 45.0:
+        deg -= 90.0
+    return PlanTurn(round(deg, 1), round(areas[0], 4), round(areas[smallest], 4))
 
 
 def transformed(mesh: trimesh.Trimesh, matrix: np.ndarray) -> trimesh.Trimesh:

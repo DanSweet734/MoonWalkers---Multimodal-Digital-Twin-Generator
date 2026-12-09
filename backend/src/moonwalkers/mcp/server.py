@@ -93,9 +93,11 @@ from moonwalkers.pipelines.b.parts_spec import (
     EXTENT_FACTS,
     HoldDrive,
     PartsSpec,
+    ScaleReference,
     SizeCheck,
     SpecJoint,
     SpecPart,
+    scale_note,
 )
 from moonwalkers.pipelines.b.photos import PhotoPlan, check_photos
 from moonwalkers.pipelines.b.pipeline import (
@@ -127,6 +129,7 @@ from moonwalkers.workspace import (
     sha256_of,
     video_suffix,
 )
+from moonwalkers.workspace.files import job_page
 from moonwalkers.workspace.track import pick_track_frames, track_video, use_tracked_masks
 from moonwalkers.workspace.video import add_video_frame as take_video_frame
 from moonwalkers.workspace.video import preview_video_frames as video_sheet
@@ -183,6 +186,9 @@ fact cited. Follow docs/agent-procedure.md. The usual order is:
 - preview_cutouts (open its sheet): where a photo's cut-out keeps what stands in front of the
   machine or loses part of it, give it a cutout with set_photo (decision 0029), which also
   corrects a view or use;
+- the person cannot see your files: when you ask them to review frames or cut-outs (always the
+  cut-outs, before generate_geometry), send them to the tools' review_page, the job's page in
+  the dashboard, section "For your review" (decision 0044);
 - add_reference_source, identify_machine, add_fact and add_control (cited reading notes);
 - generate_geometry, then inspect_geometry (open the PNG views it returns);
 - one moving part about +x (decision 0012): add_joint and set_scale;
@@ -587,7 +593,9 @@ def create_server(
         given a cutout, as the generator would, without generating (seconds; decision 0029).
         Writes <run>/cutouts/ (prepared PNGs and sheet.png), overwriting an earlier preview.
         Open the sheet: if a cut-out keeps what stands in front of the machine or loses part of
-        it, give the photo a cutout with set_photo and preview again."""
+        it, give the photo a cutout with set_photo and preview again. Before generate_geometry,
+        always ask the person to look at the cut-outs at review_page (each photo's card greys
+        what its cut-out leaves out) and to confirm, draw or skip (decision 0044)."""
         with guarded():
             run_dir = ws.run_dir(run)
             request = ws.request(run_dir)
@@ -598,6 +606,7 @@ def create_server(
                 sheet=str(done.sheet),
                 photos=[describe_cutout(name, info) for name, info in done.done.items()],
                 seconds=done.seconds,
+                review_page=job_page(run_dir),
             )
 
     # ----------------------------------------------------------------- video frames (0042)
@@ -638,6 +647,7 @@ def create_server(
                 blurred_share=round(done.blurred_share, 3),
                 tiles=tiles,
                 seconds=done.seconds,
+                review_page=job_page(run_dir),
                 note=f"{len(tiles)} frames shown, {blurred} of them blurred. Next: add_video_frame "
                 "with a tile's time and the view in the operator's words.",
             )
@@ -752,6 +762,7 @@ def create_server(
                 + (f" (photo {from_photo})" if from_photo else ""),
                 frames_tracked=done.record["frames_tracked"],
                 seconds=done.record["seconds"],
+                review_page=job_page(run_dir),
                 masks=masks,
                 note=(
                     f"{len(used)} photo(s) now cut out by the tracked mask; preview_cutouts next."
@@ -776,9 +787,10 @@ def create_server(
         least of the machine runs off the frame, the larger in frame on a tie. track: a folder
         name under <run>/tracks/ (default: the video's newest; make one with
         track_video_frames, a box on the clearest frame is enough). Writes
-        <run>/frames/<video>_picks.png; adds nothing. Open the sheet, name each pick's view in
-        the operator's words, show the picks to the user for review (decision 0042's update),
-        then add_video_frame at each time_s with sharpest_within_s 0. Frames filed after the
+        <run>/frames/<video>_picks.png, and each pick on its own for the job's page; adds
+        nothing. Open the sheet, name each pick's view in the operator's words, ask the user to
+        review them at review_page by their numbers (decisions 0042's update, 0044), then
+        add_video_frame at each time_s with sharpest_within_s 0. Frames filed after the
         track have no tracked mask: track again from one of them with prompt "mask" and
         use_for_photos, or cut them out as any photo."""
         with guarded():
@@ -811,10 +823,11 @@ def create_server(
                 track=ws.relative(done.track),
                 sheet=str(done.sheet) if done.sheet else None,
                 frames_tracked=done.frames_tracked,
+                review_page=job_page(run_dir),
                 picks=picks,
                 note=f"{found} of {len(picks)} windows gave a frame. Proposals only: name their "
-                "views, ask the user to review them, then add_video_frame at each time_s with "
-                "sharpest_within_s 0.",
+                "views, ask the user to review them at review_page by number (#n), then "
+                "add_video_frame at each time_s with sharpest_within_s 0.",
             )
 
     # -------------------------------------------------------------------- reading notes
@@ -1111,7 +1124,9 @@ def create_server(
         - yaw_deg: where the machine's front points after orienting, from +x towards +y; the
           mesh is turned back by it. Corner photos put it near +45 (generate_geometry's
           expected_turn_deg). footprint_deg, the base footprint's long axis, is near 0 or 90
-          once the mesh is square; check the views too, since it cannot tell front from back.
+          once the mesh is square; plan_deg, the further turn that gives the outline seen from
+          above its smallest rectangle, is near 0. Where footprint_deg is None (a foot under
+          the body), turn by plan_deg. Check the views too: neither tells front from back.
         - tip_slabs: the axis (y, z) from thin slabs behind the mesh's front-most point. Right
           only if the spindle is the front-most part (a nose, as on the HA5C).
         - circle_scan: a circle fitted to the surface in slices over the front of the mesh;
@@ -1165,6 +1180,9 @@ def create_server(
                 ],
                 yaw_deg=result.yaw_deg,
                 footprint_deg=result.footprint_deg,
+                plan_deg=result.plan.deg if result.plan else None,
+                plan_area_now=result.plan.area_now if result.plan else None,
+                plan_area_smallest=result.plan.area_smallest if result.plan else None,
             )
 
     @server.tool(annotations=READ_ONLY)
@@ -1495,23 +1513,52 @@ def create_server(
 
     @server.tool(annotations=LOCAL_WRITE)
     def set_scale_length(
-        run: str, fact: str, how: str, measured_model_units: float | None = None
+        run: str,
+        fact: str,
+        how: str,
+        measured_model_units: float | None = None,
+        span: tuple[float, float] | None = None,
     ) -> SpecStatus:
         """Scale a several-part spec by any cited length (decision 0024): `fact` is a recorded
         fact in m (add_fact), and measured_model_units the same length measured on the oriented
         mesh, with `how` it was measured. For overall_depth, overall_width or overall_height,
-        leave measured_model_units out: the pipeline measures the mesh's extent. Prefer the
+        leave measured_model_units out: the pipeline measures the mesh's whole extent along x,
+        y or z, or give `span`, the two ends the cited length spans along that axis (model
+        units, oriented): from the floor (base_z) to the top, say, leaving out a foot under the
+        floor or a strand past the top. Say in `how` what the cited length spans. The answer's
+        scale_measured says what was measured and what the mesh reaches beyond it. Prefer the
         largest cited length whose two ends both show in the photos."""
         with guarded():
             run_dir = ws.run_dir(run)
             cited_metres(run_dir, fact)
-            if measured_model_units is None and fact not in EXTENT_FACTS:
+            if measured_model_units is None and span is None and fact not in EXTENT_FACTS:
                 raise ToolError(
                     f"give measured_model_units: the pipeline measures only {sorted(EXTENT_FACTS)}"
                 )
-            scale = {"fact": fact, "measured_model_units": measured_model_units, "how": how}
-            ws.set_parts_piece(run_dir, "scale_length", scale)
-            return spec_status(run, run_dir)
+            try:
+                scale = ScaleReference(
+                    fact=fact, measured_model_units=measured_model_units, span=span, how=how
+                )
+            except ValidationError as error:
+                raise ToolError("; ".join(e["msg"] for e in error.errors())) from None
+            ws.set_parts_piece(run_dir, "scale_length", scale.model_dump(mode="json"))
+            status = spec_status(run, run_dir)
+            return status.model_copy(update={"scale_measured": measured_note(run_dir, scale)})
+
+    def measured_note(run_dir: Path, scale: ScaleReference) -> str:
+        """What the scale measures on the oriented mesh, once the frame is set (tool gap 10)."""
+        frame = ws.parts_pieces(run_dir).get("frame")
+        if frame is None:
+            return "Set the frame (set_spec_frame) to see what this length measures on the mesh."
+        try:
+            mesh = generated_mesh(run_dir)
+        except FileNotFoundError:
+            return "No generated mesh yet: generate_geometry first."
+        oriented = transformed(
+            load_mesh(mesh),
+            orientation_matrix(frame["up"], frame["front"], frame.get("yaw_deg", 0.0)),
+        )
+        return scale_note(oriented, scale, frame.get("base_z"))
 
     @server.tool(annotations=LOCAL_WRITE)
     def set_size_checks(run: str, checks: list[SizeCheck]) -> SpecStatus:

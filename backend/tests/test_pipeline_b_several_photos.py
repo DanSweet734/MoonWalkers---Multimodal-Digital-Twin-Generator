@@ -165,6 +165,26 @@ def test_photos_that_break_the_rules_are_refused_before_generating(
 
 
 # --------------------------------------------------------------------------------- the turn
+def test_a_foot_under_the_body_points_to_the_plan_turn(tmp_path) -> None:
+    """v10's mesh (the video plan, tool gap 5): the lowest band is a round foot, so the
+    footprint has no long axis; the inspection gives the plan's turn and says to use it."""
+    body = trimesh.creation.box(extents=(3.0, 1.0, 2.0))
+    body.apply_translation((0.0, 0.0, 1.3))
+    foot = trimesh.creation.cylinder(radius=0.3, height=0.3)
+    foot.apply_translation((0.0, 0.0, 0.15))
+    mesh = trimesh.util.concatenate([body, foot])
+    mesh.apply_transform(trimesh.transformations.rotation_matrix(math.radians(33.0), (0, 0, 1)))
+    path = tmp_path / "mesh.glb"
+    mesh.export(path)
+
+    turned = inspect_mesh(path, tmp_path / "turned", "+z", "+x")
+    assert turned.footprint_deg is None
+    assert turned.plan is not None and turned.plan.deg == pytest.approx(33.0, abs=0.5)
+    assert any("+33.0 deg further" in w and "plan_deg" in w for w in turned.warnings)
+    squared = inspect_mesh(path, tmp_path / "squared", "+z", "+x", yaw_deg=turned.plan.deg)
+    assert any("square at this turn" in w for w in squared.warnings)
+
+
 @pytest.fixture
 def turned_indexer(indexer) -> Callable[[], trimesh.Trimesh]:
     """The test indexer with its front turned 30° from +X towards +Y, as corner photos leave it."""
@@ -189,6 +209,9 @@ def test_yaw_deg_squares_a_turned_mesh_for_inspection_and_assembly(
     assert squared.footprint_deg is not None
     assert abs(abs(squared.footprint_deg) - 90.0) < 1.0  # square again: the width along y
     assert squared.axis_yz == pytest.approx((0.0, 0.2), abs=1e-3)
+    assert turned.plan is not None and turned.plan.deg == pytest.approx(30.0, abs=1.0)
+    assert squared.plan is not None and squared.plan.deg == pytest.approx(0.0, abs=1.0)
+    assert not [w for w in turned.warnings if "plan" in w]  # the footprint told the turn
 
     write_spec(photo_run.run_dir, yaw_deg=30.0)
     result = pipeline.run("job-1", [photo_run.photo])

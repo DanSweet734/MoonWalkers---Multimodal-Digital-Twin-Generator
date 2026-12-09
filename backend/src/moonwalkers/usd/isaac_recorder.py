@@ -224,7 +224,7 @@ def start():
                 print(f"MoonWalkers recorder: wrote {path}")
 
     api, handle = _subscribe(on_step)
-    setattr(builtins, HANDLE, (api, handle, state))
+    setattr(builtins, HANDLE, (api, handle, state, _stage_id()))
     print(f"MoonWalkers recorder: will record {root} after each physics step through {api}")
     print(f"MoonWalkers recorder: files go to {pathlib.Path(stage_path).parent / 'recordings'}")
 
@@ -234,11 +234,14 @@ def stop():
     previous = getattr(builtins, HANDLE, None)
     if previous is None:
         return
-    api, handle, state = previous
+    api, handle, state, *rest = previous
     if api == "simulation_manager":
-        from isaacsim.core.simulation_manager import SimulationManager
+        if rest and rest[0] != _stage_id():  # another file was opened: its callback went with it
+            print("MoonWalkers recorder: the earlier one went with the file it ran on")
+        else:
+            from isaacsim.core.simulation_manager import SimulationManager
 
-        SimulationManager.deregister_callback(handle)
+            SimulationManager.deregister_callback(handle)
     elif hasattr(handle, "unsubscribe"):
         handle.unsubscribe()
     setattr(builtins, HANDLE, None)
@@ -248,6 +251,14 @@ def stop():
         for path, _ in writes:
             print(f"MoonWalkers recorder: wrote {path}")
     print("MoonWalkers recorder: stopped the earlier recorder")
+
+
+def _stage_id():
+    """The open stage's id. Opening a file clears SimulationManager's callbacks and starts its
+    ids again, so an id kept from another stage may now be another script's."""
+    import omni.usd
+
+    return omni.usd.get_context().get_stage_id()
 
 
 def _subscribe(callback):

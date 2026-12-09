@@ -104,11 +104,22 @@ the job is done. Otherwise the job waits for you:
         is not the view you need. On the TM-1's portrait clip no frame held the whole machine,
         and four picks gave the right side, the front-left corner, the left guard close up and
         the back (2026-11-30). Picks are proposals: review them with the person as in step 3.
+        **Open the track's `sheet` before picking from it:** a box alone can lose the machine
+        (on the TM-1's portrait clip, `haas/tm1@v10`'s box track from 14.05 s lost it after
+        about 20 s, 2026-12-02), and picks from a lost track are not to be trusted. If it lost
+        the machine, add one clear frame (item 4), finish its cut-out (step 5), track again from
+        that photo with `prompt="mask"`, and pick from that track (`track=<its name>`).
      3. **Ask the person to review your picks** before adding them (Daniel, 2026-11-30, as for
-        the cut-outs, item 5): name the sheet, and for each view the time, the tile number and
-        what you saw in it; say where no frame holds the whole machine (a narrow aisle). They
-        confirm, give other times, or skip the review, and you go on with your picks. Note
-        their answer in the run's issues if they changed a pick.
+        the cut-outs, item 5). **They cannot see your files:** send them to the job's page in
+        the dashboard, the `review_page` the tools return, section "For your review" (decision
+        0044). It shows the frame sheet, each track and each frame `pick_video_frames`
+        proposed on its own card, numbered as on its sheet. So propose frames with
+        `pick_video_frames`, even when you then replace a pick, and name each by its number
+        (#n), its time, the view you read in it and what you saw. Say where no frame holds the
+        whole machine (a narrow aisle). They confirm, give other times, or skip the review, and
+        you go on with your picks. Note their answer in the run's issues if they changed a pick.
+        In `haas/tm1@v10`'s build the question named an image in the agent's own folder, and
+        Daniel answered without seeing the frames (2026-12-02).
      4. `add_video_frame(run, video, time_s, view, use)` takes the sharpest frame within 0.25 s
         of `time_s` (a pick's own frame with `sharpest_within_s=0`), files it under `inputs/frames/<clip>/` with its `SOURCES.md` row, and adds
         it as a photo with its view and use (item 4). It answers with the time taken and how
@@ -173,10 +184,21 @@ the job is done. Otherwise the job waits for you:
      "mask": <its mask>}`), then `preview_cutouts`. On the TM-1 a finished mask carried at IoU
      0.88-0.95 to frames a third of the way round the machine, against 0.53-0.83 for SAM alone
      with the same boxes. Without a finished cut-out, a SAM box on the view where the machine
-     stands clearest of the room (`prompt="sam"`) still carried 0.88-0.92 to the others. A
+     stands clearest of the room (`prompt="sam"`) still carried 0.88-0.92 to the others on the
+     lower circle, but lost the machine after about 20 s of the higher circle (`haas/tm1@v10`,
+     2026-12-02). So track from a finished cut-out whenever you have one, and open any box
+     track's sheet to see that the mask stays on the machine to the clip's end. A
      tracked mask can keep what stands in front of the machine where no prompted frame showed
      it (the TM-1's caution panel): remove it with an edit, as above.
    - Preview again after each change. Specks are dropped by `min_piece` (default 0.02).
+   - **Always show the person the cut-outs before `generate_geometry`** (decision 0044; the
+     advisors' plan of 2026-12-03), even when they look right to you. After your last
+     `preview_cutouts`, send them to its `review_page`: each photo's card there greys what its
+     cut-out leaves out, and the cut-out sheet is under "For your review". Name each fed photo
+     by its view and say what you kept and left out (a sign, a stool, a guard). They confirm,
+     draw a cut-out themselves ("Edit the cut-out", then tell you, and you preview again), or
+     skip the review. Note a change they made in the run's issues. In `haas/tm1@v10`'s build no
+     cut-out was shown to the person, as the agent judged its third try right (2026-12-02).
    - **Nothing fills in what stands in front of the machine.** Log it as an issue on the twin,
      naming the photo and what is hidden.
 
@@ -290,12 +312,16 @@ the job is done. Otherwise the job waits for you:
    the machine's front points about +45° from +x, towards +y (measured: +48.5° on the T33901).
    A single photo from a corner can also come out turned. Measure the turn:
    - call `inspect_geometry(run, up, front)` and read `footprint_deg`, the base footprint's long
-     axis, and the top view;
-   - choose `yaw_deg`, where the machine's front points, from that angle (up to a multiple of 90°)
-     and from `expected_turn_deg`;
+     axis, `plan_deg`, the further turn that gives the outline seen from above its smallest
+     rectangle, and the top view;
+   - choose `yaw_deg`, where the machine's front points, from those angles (up to a multiple of
+     90°) and from `expected_turn_deg`. Where `footprint_deg` is None (the lowest band is a foot
+     under the body, as on `haas/tm1@v10`; a warning says so), use `plan_deg`: it found v10's
+     turn within 1.5° of the agent's own scan. On the stored meshes the two agreed within 5°,
+     but 9° on v4, so check the top view;
    - call `inspect_geometry` again with `yaw_deg`. Once square, `footprint_deg` is near 0 or 90,
-     and the front view shows the machine's front. Pass the same `yaw_deg` to `add_joint`, and say
-     in its `method` how you measured it.
+     `plan_deg` near 0, and the front view shows the machine's front. Pass the same `yaw_deg` to
+     `add_joint`, and say in its `method` how you measured it.
 4. **`inspect_geometry(run, up, front, yaw_deg)`.** Open its views, then check:
    - **`warnings` first.** They say when the tip slabs measured something other than the spindle.
    - **`tip_slabs`:** centres that agree across depths mean the tip is a round nose; that gives the
@@ -384,7 +410,13 @@ decision 0027 and its updates) is a worked example.
    T33901's v1 handles hung 47 mm off theirs, and through the link they sagged the quill by
    20 mm.
 7. **`set_scale_length`:** the largest cited length whose two ends both show (decision 0024: the
-   overall height). **`set_size_checks`:** every other cited length you can measure, with how.
+   overall height). Read its answer's `scale_measured`: what the length measures on the mesh and
+   what the mesh reaches beyond it. An overall extent is the mesh's whole extent unless you give
+   `span`, the two ends the cited length spans along its axis: a height from the floor
+   (`base_z`) to the top leaves out a foot or slab under the floor and a strand past the top
+   (v10 measured its 109 in from a foot under the base). Say in `how` what the cited length
+   spans, as the manual or drawing gives it. **`set_size_checks`:** every other cited length you
+   can measure, with how.
 8. **`preview_twin(run)`** (and `photos=true` once, about a minute a photo, to draw the parts over
    the fed photos):
    - **open every `part_<id>` view, not only `parts`.** A leftover shows only in its part's view:
@@ -403,13 +435,20 @@ decision 0027 and its updates) is a worked example.
      - `base_z`: the twin's bottom 5% is under 15% as wide as its widest, so it may stand on a
        generated slab or pedestal (v4: 5%). Measure the floor or the machine's own base on the
        mesh and the photos, set `base_z` there, and cut what is below it, a little under the
-       line, into a removed part;
+       line, into a removed part. If the scale is the overall height, measure it from `base_z`
+       too (`set_scale_length`'s `span`);
      - a cut part's id: loose pieces of it lie inside a stand-in that replaces a removed part,
        where it is modelled or anywhere along its sliding joints' travel (v4's shards of the
        table block). Set `loose_pieces: "remove"` on that part or cut them into the removed part.
        If it is the stand-in itself passing into the machine (the T33901's crank at the table's
        lowest setting), check its place and travel, and log it as an issue if it stays;
-     - `size_checks`: none given (step 7).
+     - `size_checks`: none given (step 7);
+     - `<part>.patches[n]` (decision 0045): the patch's one flat fan covers over 5% of the twin's
+       largest extent squared. A fan that large can hang where the machine has no surface:
+       `haas/tm1@v10`'s patch across the column's front ran through the work area (2.77 m2, its
+       edge 0.42 m from flat; Daniel rejected v10 for its mesh, 2026-12-02). Look at the part's
+       view; cut less so the hole is smaller, fill what the hole held with a stand-in, or say
+       why the patch stays in an issue.
      A warning you leave is said why in an issue; it does not stop the build;
    - the size checks, and the issues the twin will carry. An issue of yours that a later change
      made stale (v10's and v11's note of a flap that v10's cuts had removed) is withdrawn or
@@ -458,7 +497,7 @@ Tool errors say what is wrong. The common ones:
 | "citations of unknown sources" | Cite a `source_id` recorded with `add_reference_source`, not the photo from `add_input` |
 | "the geometry spec is not complete" | One spindle: call both `add_joint` and `set_scale`. Several parts: set what the message names (it says "still to set ..." or why the pieces do not make a spec, such as a joint joining a part not set yet) |
 | "a single spindle's joint and scale cannot be added" / "start a new run for a spec of several parts" | A run's spec is of one kind: start a new run to switch |
-| "no open edge loop within 0.02 model units" | A patch's `near` must be a hole's centre from `preview_twin`'s `holes` |
+| "no open edge loop within 0.02 model units" | A patch's `near` must be a hole's centre from `preview_twin`'s `holes`. After a cut moves, `preview_twin` leaves such a patch out, with this error on `<part>.patches[n]`, and lists its hole open: give the patch the hole's new centre, or drop it. A dry run and `submit_twin` refuse the spec until then |
 | "give measured_model_units" | Only the overall depth, width and height are measured by the pipeline; measure any other length yourself |
 | "already built its twin" / "already assembled" / "already generated" | The run folder is fixed: start a new run (`new_version=true` for a rebuild) |
 | "the image-to-3D generator is not configured" | The person must set `MOONWALKERS_GEN_ROOT` for the server |

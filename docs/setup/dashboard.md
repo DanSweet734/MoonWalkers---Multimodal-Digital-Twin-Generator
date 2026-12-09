@@ -1,7 +1,8 @@
 # Running the API and the dashboard (Phase 5)
 
 The dashboard is a web page for people: upload machine photos (one, or several with where each was
-taken, decision 0022), follow the job, and look at a twin with its sources and reviews. The API behind it (`moonwalkers.api`, decision 0014) works on the
+taken, decision 0022) or walkthrough videos (decision 0042), follow the job, draw a cut-out,
+review the agent's frames and cut-outs, and look at a twin with its sources and reviews. The API behind it (`moonwalkers.api`, decision 0014) works on the
 same `data/` folder as the agent's MCP server. Both run only on this computer.
 
 Prerequisites: the backend synced (`uv sync` in `backend/`) and the dashboard's packages installed
@@ -140,6 +141,29 @@ compare the three with v3's masks, drawn by script on 2026-11-11:
 uv run python -m moonwalkers.pipelines.b cutouts ../data/scratch/2026-11-25_cutout-tool-check/machines/haas-tm1/runs/2026-11-25_run-001 --data ../data/scratch/2026-11-25_cutout-tool-check --compare ../data/machines/haas-tm1/runs/2026-11-11_run-003/masks
 ```
 It prints each photo's IoU against v3's mask (no target in this phase, the plan says).
+
+## 3c. Reviewing the agent's frames and cut-outs (decision 0044)
+When the agent asks about its frame picks or cut-outs, open the job's page:
+- **For your review**, above the photos, holds what the agent made before generating, grouped
+  by video:
+  - the video's contact sheet (every few frames, with each frame's time and sharpness);
+  - the frames it proposes (`pick_video_frames`);
+  - each track (`track_video_frames`), the newest first, with how it was prompted;
+  - then the cut-out sheet, each photo as the 3D generator gets it.
+
+  Each shows when it was made and opens full size. The page fetches a sheet again when the
+  agent rewrites it.
+- **Frames the agent proposes** (from `pick_video_frames`) come first under their video, one card
+  each, numbered as the agent names them in its question (#1, #2 ...), with the frame's time and
+  how much of the machine is in frame. A frame taken as a photo is outlined and marked "✓ Taken
+  as a photo"; the others say "Not taken".
+- **Photos:** each photo the last cut-out preview showed is drawn with what the cut-out leaves
+  out greyed, so a wrong cut-out shows at a glance; "Edit the cut-out" changes it.
+- The agent's tools give it this page's address (`review_page`), and it sends you here whenever
+  it asks about frames or cut-outs; it always asks about the cut-outs before generating.
+- Tried on 2026-12-07 on the real `haas-tm1/2026-12-02_run-001` (`haas/tm1@v10`): the frame
+  sheet, two tracks and the cut-out sheet listed, and the three fed frames greyed outside the
+  machine (headless Edge).
 
 ## 4. Real reviews
 A review on the real data is a real decision, kept with the twin version (decision 0015). Reviews

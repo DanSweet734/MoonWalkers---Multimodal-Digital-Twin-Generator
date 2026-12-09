@@ -106,6 +106,11 @@ class CutoutPreview(BaseModel):
         "dropped"
     )
     seconds: float
+    review_page: str = Field(
+        description="where the person sees this: the dashboard's job page, section 'For your "
+        "review' (port 8000 is the API's default). Name it whenever you ask them to review "
+        "frames or cut-outs (decision 0044)"
+    )
 
 
 class FrameTile(BaseModel):
@@ -126,6 +131,11 @@ class FramesPreview(BaseModel):
     blurred_share: float = Field(description="of every frame in the video, the share blurred")
     tiles: list[FrameTile]
     seconds: float
+    review_page: str = Field(
+        description="where the person sees this: the dashboard's job page, section 'For your "
+        "review' (port 8000 is the API's default). Name it whenever you ask them to review "
+        "frames or cut-outs (decision 0044)"
+    )
     note: str
 
 
@@ -171,6 +181,11 @@ class TrackReport(BaseModel):
     frames_tracked: int
     seconds: float
     masks: list[TrackedMask]
+    review_page: str = Field(
+        description="where the person sees this: the dashboard's job page, section 'For your "
+        "review' (port 8000 is the API's default). Name it whenever you ask them to review "
+        "frames or cut-outs (decision 0044)"
+    )
     note: str
 
 
@@ -199,6 +214,11 @@ class FramePicksReport(BaseModel):
     )
     frames_tracked: int
     picks: list[PickedFrame]
+    review_page: str = Field(
+        description="where the person sees this: the dashboard's job page, section 'For your "
+        "review' (port 8000 is the API's default). Name it whenever you ask them to review "
+        "frames or cut-outs (decision 0044)"
+    )
     note: str
 
 
@@ -290,6 +310,18 @@ class InspectionReport(BaseModel):
         description="the base footprint's long axis after that turn, from +x towards +y, up to a "
         "multiple of 90 (None: round or square); near 0 or 90 once the mesh is square",
     )
+    plan_deg: float | None = Field(
+        default=None,
+        description="the further turn, from +x towards +y in (-45, 45], that gives the mesh's "
+        "outline seen from above its smallest bounding rectangle: add it to yaw_deg (None: too "
+        "round or square). Near 0 once the mesh is square; up to a multiple of 90",
+    )
+    plan_area_now: float | None = Field(
+        default=None, description="the plan rectangle's area at this turn, model units squared"
+    )
+    plan_area_smallest: float | None = Field(
+        default=None, description="its area turned by plan_deg"
+    )
 
 
 class SpecStatus(BaseModel):
@@ -310,6 +342,11 @@ class SpecStatus(BaseModel):
     )
     joints: list[str] = Field(default_factory=list, description="id: type, parent -> child")
     cuts: list[str] = Field(default_factory=list, description="the cut list, in order")
+    scale_measured: str | None = Field(
+        default=None,
+        description="set_scale_length's answer: what the length measures on the oriented mesh, "
+        "and what the mesh reaches beyond it (a foot under the floor, a strand past the top)",
+    )
     note: str
 
 
