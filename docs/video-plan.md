@@ -1580,7 +1580,7 @@ Afterwards:
 - [x] Daniel's choices (2026-12-08, "All is confirmed"): the best run as the job's one video; the
       close-ups as evidence; the best run's lens is the 0.6x
 - [x] The run (2026-12-08); Daniel's checks; the scorecard; the record
-- [ ] The pull request
+- [ ] The pull request (the advisors' page for 2026-12-10: https://claude.ai/artifact/SsUceJmZJEfpMW5NFQUp2E)
 
 ### The third agent run (2026-12-08)
 The record: the agent's own entry in [worklog 2026-12-08](worklog/2026-12-08.md) ("The third

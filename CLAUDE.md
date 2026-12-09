@@ -39,9 +39,10 @@ page for the frames and the cut-outs before generating (he drew the hose's arc);
 cited 90 in width (his choice); dry run clean, no spec warnings. Levels 1-3 (tip 0.014 mm);
 "Smoother mesh, good detail. Missing back of left side guard". Known: the table clips both
 guards at X's ends; its spindle axis +z turns the wrong way for M03 (v3, v10 too); seven tool
-gaps (the video plan, "The third agent run (2026-12-08)"; final report, section 6). Next: the
-recording's cut, the advisors' weekly page for Thursday 2026-12-10, then the branch's PR
-(merge on Daniel's word).
+gaps (the video plan, "The third agent run (2026-12-08)"; final report, section 6). The
+recording's 7-minute cut is in `screen-recording/`; the advisors' page for Thursday 2026-12-10:
+https://claude.ai/artifact/SsUceJmZJEfpMW5NFQUp2E. Next: the branch's PR (merge on Daniel's
+word), then the advisors' answers and the final report before about 2026-12-17.
 **`haas/tm1@v10`, the agent's first build from video, is done and rejected** (branch
 `feat/tm1-v10-agent-video-build`; run `2026-12-02_run-001`, transcript `015f102b`; the higher
 circle `20261119_133841.mp4`): 45.5 min to `submit_twin`, 101 MCP calls to 25 tools, no held-back
